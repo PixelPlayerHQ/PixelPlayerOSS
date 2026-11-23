@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Playlist screen -->
+    <string name="dj_mix_playlist_turn_on">Turn into a mix</string>
+    <string name="dj_mix_playlist_turn_off">Turn off mix</string>
+    <string name="dj_mix_chip_auto">Auto mix</string>
+    <string name="dj_mix_chip_custom">Custom mix</string>
+
+    <!-- Mix editor -->
+    <string name="dj_mix_editor_title">Edit mix</string>
+    <string name="dj_mix_beta">Beta</string>
+    <string name="dj_mix_save">Save</string>
+    <string name="dj_mix_close_cd">Close</string>
+    <string name="dj_mix_more_cd">More options</string>
+    <string name="dj_mix_undo_cd">Undo</string>
+    <string name="dj_mix_redo_cd">Redo</string>
+    <string name="dj_mix_reset_auto">Reset to Auto</string>
+    <string name="dj_mix_load_failed">Couldn\'t load these songs.</string>
+    <string name="dj_mix_play_preview_cd">Play transition</string>
+    <string name="dj_mix_stop_preview_cd">Stop preview</string>
+    <string name="dj_mix_no_transition_note">No transition: the first song plays to its end, then the next one starts. There is no mix to preview.</string>
+    <string name="dj_mix_preview_unavailable">Preview needs both songs to be stored on this device.</string>
+    <string name="dj_mix_waveform_unavailable">Can\'t display waveform</string>
+    <string name="dj_mix_bpm">%d bpm</string>
+    <plurals name="dj_mix_bars_option">
+        <item quantity="one">%d bar</item>
+        <item quantity="other">%d bars</item>
+    </plurals>
+    <plurals name="dj_mix_seconds_option">
+        <item quantity="one">%d sec</item>
+        <item quantity="other">%d sec</item>
+    </plurals>
+    <string name="dj_mix_presets">Presets</string>
+    <string name="dj_mix_preset_auto">Auto</string>
+    <string name="dj_mix_preset_custom">Custom</string>
+    <string name="dj_mix_preset_fade">Fade</string>
+    <string name="dj_mix_preset_rise">Rise</string>
+    <string name="dj_mix_preset_cut">Cut</string>
+    <string name="dj_mix_preset_blend">Blend</string>
+    <string name="dj_mix_preset_wave">Wave</string>
+    <string name="dj_mix_preset_melt">Melt</string>
+    <string name="dj_mix_preset_slam">Slam</string>
+    <string name="dj_mix_preset_dissolve">Dissolve</string>
+    <string name="dj_mix_preset_surge">Surge</string>
+    <string name="dj_mix_preset_afterglow">Afterglow</string>
+    <string name="dj_mix_preset_no_transition">No transition</string>
+    <string name="dj_mix_volume">Volume</string>
+    <string name="dj_mix_lane_custom">Custom</string>
+    <string name="dj_mix_volume_smooth_crossfade">Smooth crossfade</string>
+    <string name="dj_mix_volume_overlap">Overlap</string>
+    <string name="dj_mix_volume_fade_in_fade_out">Fade in fade out</string>
+    <string name="dj_mix_volume_cut_in_fade_out">Cut in fade out</string>
+    <string name="dj_mix_volume_fade_in_cut_out">Fade in cut out</string>
+    <string name="dj_mix_volume_centre_cut">Centre cut</string>
+    <string name="dj_mix_lane_none">None</string>
+    <string name="dj_mix_lane_eq">EQ</string>
+    <string name="dj_mix_lane_filter">Filter</string>
+    <string name="dj_mix_lane_effects">Effects</string>
+    <string name="dj_mix_lane_looping">Looping</string>
+    <string name="dj_mix_lane_beatmatching">Beatmatching</string>
+    <string name="dj_mix_beatmatch_detail">Plays the next song at %2$d bpm (from %1$d), bars lined up</string>
+    <string name="dj_mix_beatmatch_off">Songs keep their own tempo</string>
+    <string name="dj_mix_beatmatch_listening">Listening for the beat…</string>
+    <string name="dj_mix_beatmatch_no_beat">No steady beat found in one of the songs</string>
+    <string name="dj_mix_beatmatch_too_far">Tempos too far apart to match</string>
+    <string name="dj_mix_eq_centre_bass_swap">Centre bass swap</string>
+    <string name="dj_mix_eq_end_bass_swap">End bass swap</string>
+    <string name="dj_mix_eq_start_bass_swap">Start bass swap</string>
+    <string name="dj_mix_eq_three_band_fade">3-band fade</string>
+    <string name="dj_mix_eq_quick_bass_cut">Quick bass cut</string>
+    <string name="dj_mix_filter_low_pass_out">Low-pass filter out</string>
+    <string name="dj_mix_filter_low_pass_in">Low-pass filter in</string>
+    <string name="dj_mix_filter_lp_in_lp_out">Low-pass in, low-pass out</string>
+    <string name="dj_mix_filter_lp_in_hp_out">Low-pass in, high-pass out</string>
+    <string name="dj_mix_filter_hp_in_hp_out">High-pass in, high-pass out</string>
+    <string name="dj_mix_filter_hp_half_out">High-pass filter half-out</string>
+    <string name="dj_mix_fx_reverb_out_centre">Reverb out centre</string>
+    <string name="dj_mix_fx_reverb_cut_end">Reverb cut end</string>
+    <string name="dj_mix_fx_reverb_out_end">Reverb out end</string>
+    <string name="dj_mix_fx_echo_half_cut_end">Echo ½ cut end</string>
+    <string name="dj_mix_fx_echo_half_out_end">Echo ½ out end</string>
+    <string name="dj_mix_volume_hint">Drag the lines to shape each song. Long-press to add or remove a point. Drag a lane to slide the song.</string>
+    <string name="dj_mix_eq_hint">The solid line is each song\'s bass, the dashed ones its mids and highs: top is untouched, bottom is removed.</string>
+    <string name="dj_mix_loop_hint">The filled box is the stretch of the outgoing song that loops, from its first beat in the window; the outlined ones are its repeats. A loop needs the song\'s tempo.</string>
+    <plurals name="dj_mix_loop_beats">
+        <item quantity="one">%d-beat loop</item>
+        <item quantity="other">%d-beat loop</item>
+    </plurals>
+    <string name="dj_mix_effects_hint">The solid line is how much of the outgoing song goes into the reverb or echo, the dashed one how much of the song itself you still hear. The effect rings on after the song stops.</string>
+    <string name="dj_mix_filter_hint">The dashed centre line is no filter. Below it the song is muffled (low-pass), above it thinned out (high-pass).</string>
+</resources>

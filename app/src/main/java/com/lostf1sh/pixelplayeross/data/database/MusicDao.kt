@@ -717,7 +717,7 @@ interface MusicDao {
         SELECT """ + SONG_LIST_PROJECTION + """
         FROM songs
         WHERE (:applyDirectoryFilter = 0 OR id < 0 OR parent_directory_path IN (:allowedParentDirs))
-        ORDER BY date_added DESC, id DESC
+        ORDER BY CASE WHEN media_store_date_modified > 0 THEN media_store_date_modified * 1000 ELSE date_added END DESC, id DESC
         LIMIT :limit
     """)
     fun getHomeMixPreviewSongs(

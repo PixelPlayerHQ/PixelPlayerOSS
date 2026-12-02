@@ -65,7 +65,14 @@ class CloudTrackDownloadWorkerTest {
                     workerParameters: WorkerParameters
                 ): ListenableWorker =
                     CloudTrackDownloadWorker(
-                        appContext, workerParameters, dao, navidrome, jellyfin, exports, OkHttpClient()
+                        appContext,
+                        workerParameters,
+                        dao,
+                        navidrome,
+                        jellyfin,
+                        exports,
+                        mockk(relaxed = true),
+                        OkHttpClient()
                     )
             }
             fun worker() = TestListenableWorkerBuilder<CloudTrackDownloadWorker>(context)

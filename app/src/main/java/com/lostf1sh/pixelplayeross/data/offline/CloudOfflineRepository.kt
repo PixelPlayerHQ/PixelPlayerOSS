@@ -212,7 +212,8 @@ class CloudOfflineRepository @Inject constructor(
                     updatedAt = System.currentTimeMillis(),
                     errorMessage = null
                 )
-            )            schedulePendingDownloads()
+            )
+            schedulePendingDownloads()
         }
     }
 

@@ -28,6 +28,7 @@ import com.lostf1sh.pixelplayeross.data.preferences.PlaylistPreferencesRepositor
 import com.lostf1sh.pixelplayeross.data.preferences.UserPreferencesRepository
 import com.lostf1sh.pixelplayeross.data.stream.BulkSyncResult
 import com.lostf1sh.pixelplayeross.data.stream.CloudMusicUtils
+import com.lostf1sh.pixelplayeross.data.worker.collectArtistNames
 import com.lostf1sh.pixelplayeross.utils.GenreParser
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -767,6 +768,10 @@ class NavidromeRepository @Inject constructor(
         }
 
         val groupByAlbumArtist = userPreferencesRepository.groupByAlbumArtistFlow.first()
+        val artistDelimiters = userPreferencesRepository.artistDelimitersFlow.first()
+        val wordDelimiters = userPreferencesRepository.artistWordDelimitersFlow.first()
+        val extractArtistsFromTitle =
+            userPreferencesRepository.extractArtistsFromTitleFlow.first()
 
         val songs = ArrayList<SongEntity>(navidromeSongs.size)
         val artists = LinkedHashMap<Long, ArtistEntity>()
@@ -775,7 +780,13 @@ class NavidromeRepository @Inject constructor(
 
         navidromeSongs.forEach { navidromeSong ->
             val songId = toUnifiedSongId(navidromeSong.navidromeId)
-            val artistNames = parseArtistNames(navidromeSong.artist)
+            val artistNames = collectArtistNames(
+                rawArtistName = navidromeSong.artist,
+                title = navidromeSong.title,
+                artistDelimiters = artistDelimiters,
+                wordDelimiters = wordDelimiters,
+                extractFromTitle = extractArtistsFromTitle
+            ).ifEmpty { listOf("Unknown Artist") }
             val primaryArtistName = artistNames.firstOrNull() ?: "Unknown Artist"
             val primaryArtistId = toUnifiedArtistId(primaryArtistName)
 
@@ -882,9 +893,6 @@ class NavidromeRepository @Inject constructor(
             deletedSongIds = deletedUnifiedIds
         )
     }
-
-    private fun parseArtistNames(rawArtist: String): List<String> =
-        CloudMusicUtils.parseArtistNames(rawArtist)
 
     private fun toUnifiedSongId(navidromeId: String): Long {
         return -(NAVIDROME_SONG_ID_OFFSET + navidromeId.hashCode().toLong().absoluteValue)

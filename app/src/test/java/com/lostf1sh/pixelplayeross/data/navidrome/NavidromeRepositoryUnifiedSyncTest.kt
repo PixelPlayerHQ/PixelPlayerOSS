@@ -26,6 +26,11 @@ class NavidromeRepositoryUnifiedSyncTest {
 
     private fun repository(): NavidromeRepository {
         every { userPreferencesRepository.groupByAlbumArtistFlow } returns flowOf(true)
+        every { userPreferencesRepository.artistDelimitersFlow } returns
+            flowOf(UserPreferencesRepository.DEFAULT_ARTIST_DELIMITERS)
+        every { userPreferencesRepository.artistWordDelimitersFlow } returns
+            flowOf(UserPreferencesRepository.DEFAULT_ARTIST_WORD_DELIMITERS)
+        every { userPreferencesRepository.extractArtistsFromTitleFlow } returns flowOf(false)
         coEvery { musicDao.getAllNavidromeSongIds() } returns emptyList()
         coEvery {
             musicDao.incrementalSyncMusicData(capture(syncedSongs), any(), any(), any(), any())

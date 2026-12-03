@@ -54,10 +54,8 @@ class CloudTrackDownloadWorker @AssistedInject constructor(
         val result = download()
         // Retry reschedules the same track; filling its slot now would over-subscribe the queue.
         if (result != Result.retry()) {
-            withContext(NonCancellable) {
-                runCatching {
-                    cloudOfflineRepository.schedulePendingDownloads(excludeWorkId = id)
-                }
+            runCatching {
+                cloudOfflineRepository.schedulePendingDownloads(excludeWorkId = id)
             }
         }
         return result

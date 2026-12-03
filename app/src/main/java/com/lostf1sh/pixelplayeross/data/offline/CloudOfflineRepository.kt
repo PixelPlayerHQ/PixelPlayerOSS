@@ -3,7 +3,6 @@ package com.lostf1sh.pixelplayeross.data.offline
 import android.content.Context
 import android.net.Uri
 import androidx.work.Constraints
-import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -84,6 +83,7 @@ class CloudOfflineRepository @Inject constructor(
     suspend fun enqueueAll(songs: Collection<Song>): Int = withContext(Dispatchers.IO) {
         val queued = mutationMutex.withLock {
             var queued = 0
+            var scheduledFirstBatch = false
             for (batch in downloadCandidates(songs).chunked(QUEUE_BATCH_SIZE)) {
                 val existingByUri = dao.getBySourceUris(batch.map(Song::contentUriString))
                     .associateBy(OfflineTrackEntity::sourceUri)
@@ -118,6 +118,12 @@ class CloudOfflineRepository @Inject constructor(
                 if (attempts.isEmpty()) continue
                 withContext(NonCancellable) { dao.upsertAll(attempts) }
                 queued += attempts.size
+                if (!scheduledFirstBatch) {
+                    // Hand the first saved batch over before another cancellable batch starts;
+                    // running workers then keep draining the queue if the caller is cancelled.
+                    withContext(NonCancellable) { schedulePendingDownloads() }
+                    scheduledFirstBatch = true
+                }
             }
             queued
         }
@@ -128,10 +134,11 @@ class CloudOfflineRepository @Inject constructor(
     /**
      * Starts queued tracks until [MAX_ACTIVE_DOWNLOADS] are in flight or the queue is empty.
      * Queueing one WorkManager request per track let a whole library launch hundreds of
-     * downloads at once, so downloads are scheduled from the queue instead.
+     * downloads at once, so downloads are scheduled from the queue instead. The handoff runs
+     * even if the caller is cancelled so a saved queue is never left without a worker.
      */
     internal suspend fun schedulePendingDownloads(excludeWorkId: UUID? = null) {
-        withContext(Dispatchers.IO) {
+        withContext(NonCancellable + Dispatchers.IO) {
             schedulingMutex.withLock {
                 val activeIds = activeDownloadIds(excludeWorkId)
                 val slots = MAX_ACTIVE_DOWNLOADS - activeIds.size
@@ -195,11 +202,6 @@ class CloudOfflineRepository @Inject constructor(
             deleteAttemptFiles(context, existing.downloadId, existing.attemptId)
 
             val attemptId = UUID.randomUUID().toString()
-            val request = downloadRequest(
-                downloadId = existing.downloadId,
-                attemptId = attemptId,
-                sourceUri = sourceUri
-            )
             dao.upsert(
                 existing.copy(
                     attemptId = attemptId,
@@ -210,19 +212,13 @@ class CloudOfflineRepository @Inject constructor(
                     updatedAt = System.currentTimeMillis(),
                     errorMessage = null
                 )
-            )
-            workManager.enqueueUniqueWork(
-                workName(existing.downloadId),
-                ExistingWorkPolicy.REPLACE,
-                request
-            ).await()
+            )            schedulePendingDownloads()
         }
-        schedulePendingDownloads()
     }
 
     suspend fun remove(song: Song) = remove(song.contentUriString)
 
-    suspend fun remove(sourceUri: String) = withContext(Dispatchers.IO) {
+    suspend fun remove(sourceUri: String) = withContext(NonCancellable + Dispatchers.IO) {
         mutationMutex.withLock {
             val entity = dao.getBySourceUri(sourceUri) ?: return@withLock
             // Remove ownership first. Any in-flight worker update after this point is a no-op.

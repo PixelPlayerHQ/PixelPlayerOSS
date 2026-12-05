@@ -6,8 +6,8 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.content.pm.Signature
-import android.content.pm.SigningInfo
 import android.os.Build
+import androidx.core.content.pm.PackageInfoCompat
 import com.lostf1sh.pixelplayeross.BuildConfig
 import com.lostf1sh.pixelplayeross.data.preferences.UserPreferencesRepository
 import com.lostf1sh.pixelplayeross.di.AppScope
@@ -313,29 +313,22 @@ class AppUpdateManager @Inject constructor(
         val archive = archiveInfo(packageManager, apk) ?: return ApkCheck.INVALID
         // Debug builds carry an applicationId suffix; a release APK would install beside them.
         if (archive.packageName != context.packageName) return ApkCheck.INVALID
-        val installed = packageManager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
-        if (archive.longVersionCode <= installed.longVersionCode) return ApkCheck.NOT_NEWER
-        val installedSigners = installed.signingInfo?.signers().orEmpty()
-        val archiveSigners = archive.signingInfo?.signers().orEmpty()
+        val installed = packageManager.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES)
+        if (PackageInfoCompat.getLongVersionCode(archive) <= PackageInfoCompat.getLongVersionCode(installed)) {
+            return ApkCheck.NOT_NEWER
+        }
+        @Suppress("DEPRECATION")
+        val installedSigners = installed.signatures?.toList().orEmpty()
+        @Suppress("DEPRECATION")
+        val archiveSigners = archive.signatures?.toList().orEmpty()
         // Without signer info, PackageInstaller still enforces the signature; let it decide.
         if (installedSigners.isEmpty() || archiveSigners.isEmpty()) return ApkCheck.OK
         return if (archiveSigners.any { it in installedSigners }) ApkCheck.OK else ApkCheck.SIGNER_MISMATCH
     }
 
-    private fun archiveInfo(packageManager: PackageManager, apk: File) =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            packageManager.getPackageArchiveInfo(
-                apk.path,
-                PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            packageManager.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES)
-        }
-
-    /** Current signers plus the rotation history, which a rotated key still accepts. */
-    private fun SigningInfo.signers(): List<Signature> =
-        if (hasMultipleSigners()) apkContentsSigners.toList() else signingCertificateHistory.toList()
+    @Suppress("DEPRECATION")
+    private fun archiveInfo(packageManager: PackageManager, apk: File): android.content.pm.PackageInfo? =
+        packageManager.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNATURES)
 
     private suspend fun install(release: AppRelease, apk: File) {
         if (!canRequestPackageInstalls()) {
@@ -385,7 +378,9 @@ class AppUpdateManager @Inject constructor(
     }
 
     private fun installedVersionCode(): Long =
-        context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
+        PackageInfoCompat.getLongVersionCode(
+            context.packageManager.getPackageInfo(context.packageName, 0)
+        )
 
     private fun updatesDir() = File(context.cacheDir, UPDATES_DIR)
 

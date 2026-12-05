@@ -1,5 +1,6 @@
 package com.lostf1sh.pixelplayeross.utils
 
+import android.os.Build
 import android.os.Trace
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -28,6 +29,10 @@ inline fun <T> traceSection(label: String, block: () -> T): T {
  * making them the only safe form for suspend functions.
  */
 suspend fun <T> traceAsyncSection(label: String, block: suspend () -> T): T {
+    // Trace.beginAsyncSection/endAsyncSection were added in API 29.
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+        return block()
+    }
     val cookie = traceCookieGenerator.incrementAndGet()
     Trace.beginAsyncSection(label, cookie)
     try {

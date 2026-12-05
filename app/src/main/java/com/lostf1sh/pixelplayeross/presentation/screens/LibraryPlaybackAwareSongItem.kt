@@ -37,20 +37,14 @@ internal fun LibraryPlaybackAwareSongItem(
     isSelectionMode: Boolean = false,
     onLongPress: () -> Unit = {},
     onSwipeToQueue: (() -> Unit)? = null,
+    // Lists that scroll pass this from a single hoisted collector. Keeping it null falls back
+    // to a per-row subscription for isolated call sites.
+    hoistedPlaybackUiState: LibrarySongPlaybackUiState? = null,
     onMoreOptionsClick: (Song) -> Unit,
     onClick: () -> Unit
 ) {
-    val playbackUiState by remember(song.id, playerViewModel) {
-        playerViewModel.stablePlayerState
-            .map { state ->
-                val isCurrentSong = state.currentSong?.id == song.id
-                LibrarySongPlaybackUiState(
-                    isCurrentSong = isCurrentSong,
-                    isPlaying = isCurrentSong && state.isPlaying
-                )
-            }
-            .distinctUntilChanged()
-    }.collectAsStateWithLifecycle(initialValue = LibrarySongPlaybackUiState())
+    val playbackUiState = hoistedPlaybackUiState
+        ?: rememberCollectedPlaybackUiState(song, playerViewModel)
 
     EnhancedSongListItem(
         modifier = modifier,
@@ -69,4 +63,23 @@ internal fun LibraryPlaybackAwareSongItem(
         onMoreOptionsClick = onMoreOptionsClick,
         onClick = onClick
     )
+}
+
+@Composable
+private fun rememberCollectedPlaybackUiState(
+    song: Song,
+    playerViewModel: PlayerViewModel
+): LibrarySongPlaybackUiState {
+    val playbackUiState by remember(song.id, playerViewModel) {
+        playerViewModel.stablePlayerState
+            .map { state ->
+                val isCurrentSong = state.currentSong?.id == song.id
+                LibrarySongPlaybackUiState(
+                    isCurrentSong = isCurrentSong,
+                    isPlaying = isCurrentSong && state.isPlaying
+                )
+            }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = LibrarySongPlaybackUiState())
+    return playbackUiState
 }

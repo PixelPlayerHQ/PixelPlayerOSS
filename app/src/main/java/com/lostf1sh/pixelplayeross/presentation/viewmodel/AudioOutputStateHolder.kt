@@ -167,8 +167,11 @@ class AudioOutputStateHolder @Inject constructor(
     // Bluetooth devices can show up once per profile (A2DP + LE); address identifies the
     // physical device, type the built-in / wired ones that have no address.
     private fun endpointKey(device: AudioDeviceInfo): String =
-        device.address?.takeIf { it.isNotBlank() }?.let { "${device.kind()}:$it" }
+        deviceAddress(device)?.takeIf { it.isNotBlank() }?.let { "${device.kind()}:$it" }
             ?: "${device.type}:${device.productName}"
+
+    private fun deviceAddress(device: AudioDeviceInfo): String? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) device.address else null
 
     private fun AudioDeviceInfo.kind(): AudioOutputKind = when (type) {
         AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> AudioOutputKind.PhoneSpeaker

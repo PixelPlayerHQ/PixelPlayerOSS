@@ -144,36 +144,42 @@ fun EnhancedSongListItem(
 ) {
     val albumArtTargetSizePx = with(LocalDensity.current) { albumArtSize.roundToPx() }
     val isHighlighted = isCurrentSong && !isLoading
-    val transition = updateTransition(
-        targetState = EnhancedSongAnimationTarget(
-            isHighlighted = isHighlighted,
-            isSelected = isSelected
-        ),
-        label = "EnhancedSongListItemTransition"
-    )
-
-    val highlightProgress by transition.animateFloat(
-        transitionSpec = { tween(durationMillis = 400) },
-        label = "highlightProgress"
-    ) { state ->
-        if (state.isHighlighted) 1f else 0f
-    }
-    val selectionVisualProgress by transition.animateFloat(
-        transitionSpec = { tween(durationMillis = 250) },
-        label = "selectionVisualProgress"
-    ) { state ->
-        if (state.isSelected) 1f else 0f
-    }
-    val selectionScaleProgress by transition.animateFloat(
-        transitionSpec = {
-            spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessLow
-            )
-        },
-        label = "selectionScaleProgress"
-    ) { state ->
-        if (state.isSelected) 1f else 0f
+    // Most rows are neither current nor selected. Building a transition with three
+    // animations for every one of them is pure scroll overhead, so only rows that need
+    // animation get the transition machinery.
+    val needsAnimation = isHighlighted || isSelected || isSelectionMode
+    val highlightProgress: Float
+    val selectionVisualProgress: Float
+    val selectionScaleProgress: Float
+    if (needsAnimation) {
+        val transition = updateTransition(
+            targetState = EnhancedSongAnimationTarget(
+                isHighlighted = isHighlighted,
+                isSelected = isSelected
+            ),
+            label = "EnhancedSongListItemTransition"
+        )
+        highlightProgress = transition.animateFloat(
+            transitionSpec = { tween(durationMillis = 400) },
+            label = "highlightProgress"
+        ) { state -> if (state.isHighlighted) 1f else 0f }.value
+        selectionVisualProgress = transition.animateFloat(
+            transitionSpec = { tween(durationMillis = 250) },
+            label = "selectionVisualProgress"
+        ) { state -> if (state.isSelected) 1f else 0f }.value
+        selectionScaleProgress = transition.animateFloat(
+            transitionSpec = {
+                spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessLow
+                )
+            },
+            label = "selectionScaleProgress"
+        ) { state -> if (state.isSelected) 1f else 0f }.value
+    } else {
+        highlightProgress = 0f
+        selectionVisualProgress = 0f
+        selectionScaleProgress = 0f
     }
 
     val animatedCornerRadius = lerpDp(24.dp, 50.dp, highlightProgress)
@@ -350,6 +356,10 @@ fun EnhancedSongListItem(
                             contentDescription = null,
                             shape = albumShape,
                             targetSize = Size(albumArtTargetSizePx, albumArtTargetSizePx),
+                            // List rows are recycled while flinging; per-row crossfades and
+                            // software bitmaps are a major source of frame drops on weak devices.
+                            crossfadeDurationMillis = 0,
+                            allowHardware = true,
                             modifier = Modifier.fillMaxSize()
                         )
                         

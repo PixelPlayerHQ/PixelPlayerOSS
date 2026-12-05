@@ -224,6 +224,19 @@ class MainActivity : ComponentActivity() {
         super.attachBaseContext(AppLocaleManager.wrapContext(newBase))
     }
 
+    /**
+     * Some Samsung Android 8 builds throw a SecurityException from Activity.reportFullyDrawn
+     * ("asks to run as user -1 but is calling from user 0"). Fully-drawn reporting is only
+     * telemetry, so swallow the OEM bug instead of crashing on cold start.
+     */
+    override fun reportFullyDrawn() {
+        try {
+            super.reportFullyDrawn()
+        } catch (security: SecurityException) {
+            LogUtils.w(this, "reportFullyDrawn ignored: ${security.message}")
+        }
+    }
+
     @OptIn(ExperimentalPermissionsApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         LogUtils.d(this, "onCreate")
@@ -362,7 +375,12 @@ class MainActivity : ComponentActivity() {
             val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 listOf(Manifest.permission.READ_MEDIA_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
             } else {
-                listOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+                buildList {
+                    add(Manifest.permission.READ_EXTERNAL_STORAGE)
+                    if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+                        add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    }
+                }
             }
             @OptIn(ExperimentalPermissionsApi::class)
             val permissionState = rememberMultiplePermissionsState(permissions = permissions)

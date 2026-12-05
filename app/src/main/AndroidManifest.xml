@@ -19,6 +19,10 @@
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
+    <!-- Legacy write access: required to edit audio tags in place on Android 9 and older.
+         Android 10+ uses MediaStore write requests instead. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Normal permission: sets the preferred (bit-perfect) mixer for USB DACs. -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />

@@ -79,7 +79,9 @@ object MediaStorePermissionHelper {
 
     fun getAudioMediaStoreUris(context: Context, songId: Long): List<Uri> {
         if (songId <= 0) return emptyList()
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+        // Volume-qualified MediaStore URIs (and getExternalVolumeNames) only exist on Android
+        // 11+. Before that, every external audio row lives under the single external volume.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             return listOf(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, songId))
         }
 
@@ -94,9 +96,6 @@ object MediaStorePermissionHelper {
                 add(MediaStore.Audio.Media.getContentUri(volumeName, songId))
             }
             add(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY, songId))
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-                add(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL, songId))
-            }
         }.distinctBy { it.toString() }
     }
 

@@ -6,9 +6,6 @@ import android.app.Application
 import android.content.pm.ActivityInfo
 import android.os.Bundle
 
-/** Smallest screen width at which Android treats a display as a tablet or unfolded foldable. */
-private const val LargeScreenSmallestWidthDp = 600
-
 /**
  * Keeps phones in portrait while tablets and unfolded foldables rotate freely. Android 16+ ignores
  * orientation requests on large screens anyway, so the width check only matters for older tablets.
@@ -17,7 +14,7 @@ object PhoneOrientationPolicy : Application.ActivityLifecycleCallbacks {
 
     @SuppressLint("SourceLockedOrientationActivity")
     fun apply(activity: Activity) {
-        val isPhone = activity.resources.configuration.smallestScreenWidthDp < LargeScreenSmallestWidthDp
+        val isPhone = !activity.resources.configuration.isLargeScreen()
         val orientation = if (isPhone) {
             ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         } else {

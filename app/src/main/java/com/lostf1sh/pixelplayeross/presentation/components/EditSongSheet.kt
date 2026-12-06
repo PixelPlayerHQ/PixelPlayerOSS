@@ -1279,10 +1279,33 @@ private fun decodeBitmapFromUri(context: Context, uri: Uri): Bitmap? {
                 decoder.isMutableRequired = false
             }
         } else {
+            // Oreo has no ImageDecoder, so read the dimensions first and subsample large
+            // artwork instead of decoding a full-resolution bitmap into memory.
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             context.contentResolver.openInputStream(uri)?.use { input ->
-                BitmapFactory.decodeStream(input)
+                BitmapFactory.decodeStream(input, null, bounds)
+            }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                null
+            } else {
+                val maxDimension = 2048
+                val largerSide = maxOf(bounds.outWidth, bounds.outHeight)
+                var sampleSize = 1
+                while (largerSide / sampleSize > maxDimension) {
+                    sampleSize *= 2
+                }
+                val decodeOptions = BitmapFactory.Options().apply {
+                    inSampleSize = sampleSize
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                }
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    BitmapFactory.decodeStream(input, null, decodeOptions)
+                }
             }
         }
+    } catch (error: OutOfMemoryError) {
+        Timber.e(error, "Ran out of memory decoding bitmap from $uri")
+        null
     } catch (error: Exception) {
         Timber.e(error, "Failed to decode bitmap from $uri")
         null

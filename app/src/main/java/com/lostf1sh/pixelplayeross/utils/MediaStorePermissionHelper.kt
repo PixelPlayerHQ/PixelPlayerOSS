@@ -199,6 +199,8 @@ object MediaStorePermissionHelper {
         context: Context,
         uris: Collection<Uri>
     ): IntentSender? {
+        // createWriteRequest only exists on Android 11+. Older versions restore nothing here.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
         if (uris.isEmpty()) return null
 
         val existingIds = try {

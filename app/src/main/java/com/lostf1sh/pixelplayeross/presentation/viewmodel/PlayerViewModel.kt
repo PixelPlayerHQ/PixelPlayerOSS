@@ -106,6 +106,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -254,12 +255,6 @@ private data class PendingBatchMetadataEdit(
     val replayGainAlbumGainDb: String?,
     val coverArtUpdate: CoverArtUpdate?,
     val onSelectionFinished: () -> Unit,
-    val recoveryAttempted: Boolean = false
-)
-
-private data class PendingBatchGenreEdit(
-    val songs: List<Song>,
-    val newGenre: String,
     val recoveryAttempted: Boolean = false
 )
 
@@ -589,11 +584,19 @@ class PlayerViewModel @Inject constructor(
     )
     val toastEvents = _toastEvents.asSharedFlow()
 
-    private val _writePermissionRequest = MutableSharedFlow<android.content.IntentSender>(
-        extraBufferCapacity = 1,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST
-    )
-    val writePermissionRequest: SharedFlow<android.content.IntentSender> = _writePermissionRequest.asSharedFlow()
+    /**
+     * A MediaStore write-consent request that stays pending until the UI reports it launched the
+     * dialog. A plain event flow would drop the request whenever the player sheet is not
+     * collecting, leaving the edit silently unfinished.
+     */
+    private val _writePermissionRequest = MutableStateFlow<android.content.IntentSender?>(null)
+    val writePermissionRequest: Flow<android.content.IntentSender> = _writePermissionRequest.filterNotNull()
+
+    /** Called from the UI once the consent dialog for [intentSender] has been launched. */
+    fun onWritePermissionRequestShown(intentSender: android.content.IntentSender) {
+        // Only clear the request we just showed; a newer one may already have replaced it.
+        _writePermissionRequest.update { current -> if (current === intentSender) null else current }
+    }
 
     private val _deletePermissionRequest = MutableSharedFlow<android.content.IntentSender>(
         extraBufferCapacity = 1,
@@ -603,6 +606,9 @@ class PlayerViewModel @Inject constructor(
 
     private var pendingMetadataEdit: PendingMetadataEdit? = null
     private var pendingBatchMetadataEdit: PendingBatchMetadataEdit? = null
+    private var pendingBatchGenreEdit: Pair<List<Song>, String>? = null
+    /** Whether the Android 10 consent dialog was already shown for [pendingBatchGenreEdit]. */
+    private var pendingBatchGenreEditRecoveryAttempted = false
     private var pendingLyricsSave: PendingLyricsSave? = null
     /** A write request for songs left cut off by an interrupted save is waiting for its result. */
     private var pendingInterruptedSaveRestore = false
@@ -4763,7 +4769,9 @@ class PlayerViewModel @Inject constructor(
 
         val batchGenre = pendingBatchGenreEdit
         if (batchGenre != null) {
+            val recoveryAttempted = pendingBatchGenreEditRecoveryAttempted
             pendingBatchGenreEdit = null
+            pendingBatchGenreEditRecoveryAttempted = false
             if (!granted) {
                 viewModelScope.launch {
                     _toastEvents.emit(context.getString(R.string.player_permission_denied_edit_files))
@@ -4772,9 +4780,9 @@ class PlayerViewModel @Inject constructor(
             }
             viewModelScope.launch {
                 performBatchEditGenre(
-                    batchGenre.songs,
-                    batchGenre.newGenre,
-                    recoveryAttempted = batchGenre.recoveryAttempted
+                    batchGenre.first,
+                    batchGenre.second,
+                    recoveryAttempted = recoveryAttempted
                 )
             }
             return
@@ -4822,9 +4830,9 @@ class PlayerViewModel @Inject constructor(
      * and restores them once it is granted. Each song is asked about once per ViewModel.
      */
     private suspend fun offerToRestoreInterruptedSaves() {
-        // MediaStore.createWriteRequest is Android 11+; older versions write through the
-        // ContentResolver directly and never need a restore grant.
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return
+        // MediaStore.createWriteRequest is Android 11+. Android 10 consent is requested per
+        // edit instead (RecoverableSecurityException), and Oreo/Pie can write the file directly.
+        // The helper returns null below Android 11, so nothing is offered there.
         metadataEditStateHolder.songsAwaitingWriteAccess.collectLatest { uris ->
             if (uris.all { it.toString() in askedInterruptedSaveRestoreUris }) return@collectLatest
             // A request emitted while the player sheet is not collecting would be dropped.
@@ -5180,8 +5188,6 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
-    private var pendingBatchGenreEdit: PendingBatchGenreEdit? = null
-
     fun batchEditGenre(songs: List<Song>, newGenre: String) {
         if (songs.isEmpty()) return
 
@@ -5196,7 +5202,8 @@ class PlayerViewModel @Inject constructor(
                     val intentSender = com.lostf1sh.pixelplayeross.utils.MediaStorePermissionHelper
                         .createWriteRequestIntentSender(context, uris)
                     if (intentSender != null) {
-                        pendingBatchGenreEdit = PendingBatchGenreEdit(songs, newGenre)
+                        pendingBatchGenreEdit = songs to newGenre
+                        pendingBatchGenreEditRecoveryAttempted = false
                         _writePermissionRequest.emit(intentSender)
                         return@launch
                     }
@@ -5261,11 +5268,8 @@ class PlayerViewModel @Inject constructor(
                 } else {
                     val consentIntentSender = result.recoveryIntentSender
                     if (consentIntentSender != null && !recoveryAttempted) {
-                        pendingBatchGenreEdit = PendingBatchGenreEdit(
-                            songs = songs,
-                            newGenre = newGenre,
-                            recoveryAttempted = true
-                        )
+                        pendingBatchGenreEdit = songs to newGenre
+                        pendingBatchGenreEditRecoveryAttempted = true
                         _writePermissionRequest.emit(consentIntentSender)
                         return
                     }

@@ -1,10 +1,9 @@
 package com.lostf1sh.pixelplayeross.presentation.components.subcomps
 
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -33,7 +32,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -67,12 +65,6 @@ import androidx.compose.ui.res.stringResource
 import com.lostf1sh.pixelplayeross.R
 import com.lostf1sh.pixelplayeross.presentation.components.SmartImage
 import com.lostf1sh.pixelplayeross.presentation.components.SwipeToQueueBox
-
-@Immutable
-private data class EnhancedSongAnimationTarget(
-    val isHighlighted: Boolean = false,
-    val isSelected: Boolean = false
-)
 
 private fun lerpFloat(start: Float, stop: Float, fraction: Float): Float {
     return start + (stop - start) * fraction
@@ -144,43 +136,27 @@ fun EnhancedSongListItem(
 ) {
     val albumArtTargetSizePx = with(LocalDensity.current) { albumArtSize.roundToPx() }
     val isHighlighted = isCurrentSong && !isLoading
-    // Most rows are neither current nor selected. Building a transition with three
-    // animations for every one of them is pure scroll overhead, so only rows that need
-    // animation get the transition machinery.
-    val needsAnimation = isHighlighted || isSelected || isSelectionMode
-    val highlightProgress: Float
-    val selectionVisualProgress: Float
-    val selectionScaleProgress: Float
-    if (needsAnimation) {
-        val transition = updateTransition(
-            targetState = EnhancedSongAnimationTarget(
-                isHighlighted = isHighlighted,
-                isSelected = isSelected
-            ),
-            label = "EnhancedSongListItemTransition"
-        )
-        highlightProgress = transition.animateFloat(
-            transitionSpec = { tween(durationMillis = 400) },
-            label = "highlightProgress"
-        ) { state -> if (state.isHighlighted) 1f else 0f }.value
-        selectionVisualProgress = transition.animateFloat(
-            transitionSpec = { tween(durationMillis = 250) },
-            label = "selectionVisualProgress"
-        ) { state -> if (state.isSelected) 1f else 0f }.value
-        selectionScaleProgress = transition.animateFloat(
-            transitionSpec = {
-                spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessLow
-                )
-            },
-            label = "selectionScaleProgress"
-        ) { state -> if (state.isSelected) 1f else 0f }.value
-    } else {
-        highlightProgress = 0f
-        selectionVisualProgress = 0f
-        selectionScaleProgress = 0f
-    }
+    // Per-property animations keep their state when the row stops being the current song or
+    // leaves selection mode, so entering and exiting both animate instead of snapping. They
+    // hold a plain float at rest, which is cheap enough not to affect scrolling.
+    val highlightProgress by animateFloatAsState(
+        targetValue = if (isHighlighted) 1f else 0f,
+        animationSpec = tween(durationMillis = 400),
+        label = "highlightProgress"
+    )
+    val selectionVisualProgress by animateFloatAsState(
+        targetValue = if (isSelected) 1f else 0f,
+        animationSpec = tween(durationMillis = 250),
+        label = "selectionVisualProgress"
+    )
+    val selectionScaleProgress by animateFloatAsState(
+        targetValue = if (isSelected) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessLow
+        ),
+        label = "selectionScaleProgress"
+    )
 
     val animatedCornerRadius = lerpDp(24.dp, 50.dp, highlightProgress)
     val animatedAlbumCornerRadius = lerpDp(10.dp, 50.dp, highlightProgress)

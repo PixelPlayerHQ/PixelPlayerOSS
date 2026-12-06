@@ -155,6 +155,9 @@ fun UnifiedPlayerSheetV2(
                     writePermissionLauncher.launch(
                         androidx.activity.result.IntentSenderRequest.Builder(intentSender).build()
                     )
+                    // The request lives in a state flow so it survives the sheet not collecting;
+                    // clear it now that the dialog is actually on screen.
+                    playerViewModel.onWritePermissionRequestShown(intentSender)
                 }
             }
             launch {

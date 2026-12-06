@@ -1,6 +1,7 @@
 package com.lostf1sh.pixelplayeross.presentation.viewmodel
 
 import android.content.Context
+import android.content.IntentSender
 import android.net.Uri
 import com.lostf1sh.pixelplayeross.data.media.CoverArtUpdate
 import com.lostf1sh.pixelplayeross.data.media.CustomMetadataChanges
@@ -35,7 +36,9 @@ class MetadataEditStateHolder @Inject constructor(
         val updatedAlbumArtUri: String? = null,
         val parsedLyrics: Lyrics? = null,
         val error: MetadataEditError? = null,
-        val errorMessage: String? = null
+        val errorMessage: String? = null,
+        /** System write-consent dialog to launch before retrying the edit. */
+        val recoveryIntentSender: IntentSender? = null
     ) {
         /**
          * Returns a user-friendly error message based on the error type
@@ -52,6 +55,8 @@ class MetadataEditStateHolder @Inject constructor(
                 MetadataEditError.IO_ERROR -> "An error occurred while accessing the file. Please try again."
                 // SongMetadataEditor always resolves this message from a string resource.
                 MetadataEditError.WRITE_INTERRUPTED -> errorMessage ?: "Saving was interrupted before the song file was fully written."
+                MetadataEditError.WRITE_CONSENT_REQUIRED -> errorMessage
+                    ?: "This song belongs to another app. Allow access to save your changes."
                 MetadataEditError.UNKNOWN, null -> errorMessage ?: "An unknown error occurred while editing metadata."
             }
         }
@@ -189,7 +194,8 @@ class MetadataEditStateHolder @Inject constructor(
             MetadataEditResult(
                 success = false,
                 error = result.error,
-                errorMessage = result.errorMessage
+                errorMessage = result.errorMessage,
+                recoveryIntentSender = result.recoveryIntentSender
             )
         }
     }

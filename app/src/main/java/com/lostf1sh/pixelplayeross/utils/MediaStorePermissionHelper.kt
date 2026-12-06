@@ -1,5 +1,6 @@
 package com.lostf1sh.pixelplayeross.utils
 
+import android.app.RecoverableSecurityException
 import android.content.ContentUris
 import android.content.Context
 import android.content.IntentSender
@@ -240,6 +241,27 @@ object MediaStorePermissionHelper {
             Timber.tag("MediaStorePermissionHelper").e(e, "Failed to create write request for URIs: %s", validUris)
             null
         }
+    }
+
+    /**
+     * Extracts the consent dialog from a [RecoverableSecurityException] thrown by a MediaStore
+     * write on Android 10.
+     *
+     * Android 11+ lets the app ask for write access up front with [createWriteRequestIntentSender];
+     * on Android 10 the only way is to attempt the write, catch the exception, and launch its
+     * `userAction`. The exception is sometimes wrapped by the content resolver, so its causes are
+     * checked too. Returns null for a plain SecurityException that carries no user action.
+     */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    fun writeRequestIntentSenderFrom(throwable: Throwable): IntentSender? {
+        var cause: Throwable? = throwable
+        while (cause != null) {
+            if (cause is RecoverableSecurityException) {
+                return cause.userAction.actionIntent.intentSender
+            }
+            cause = cause.cause
+        }
+        return null
     }
 
     /**

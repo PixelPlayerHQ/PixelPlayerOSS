@@ -677,6 +677,18 @@ object SettingsRegistry {
                 onToggle = { viewModel, checked -> viewModel.setResumeOnHeadsetReconnect(checked) }
             ),
             SettingSpec(
+                id = "playback_bluetooth_autoplay",
+                itemKey = "item_playback_bluetooth_autoplay",
+                titleRes = R.string.setcat_bluetooth_autoplay_title,
+                subtitleRes = R.string.setcat_bluetooth_autoplay_subtitle,
+                category = SettingsCategory.PLAYBACK,
+                subscreenRoute = Screen.SettingsCategory.createRoute("playback"),
+                type = SettingType.SWITCH,
+                keywordsStatic = listOf("bluetooth", "autoplay", "auto play", "connect", "car", "headphones", "speaker"),
+                getValue = { it.bluetoothAutoPlay },
+                onToggle = { viewModel, checked -> viewModel.setBluetoothAutoPlay(checked) }
+            ),
+            SettingSpec(
                 id = "playback_crossfade",
                 itemKey = "item_playback_crossfade",
                 titleRes = R.string.setcat_crossfade_label,

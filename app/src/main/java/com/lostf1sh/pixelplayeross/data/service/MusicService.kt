@@ -260,6 +260,10 @@ class MusicService : MediaSessionService() {
         private const val TAG = "MusicService_PixelPlayer"
         const val NOTIFICATION_ID = 101
         const val ACTION_SLEEP_TIMER_EXPIRED = "com.lostf1sh.pixelplayeross.ACTION_SLEEP_TIMER_EXPIRED"
+        const val ACTION_BLUETOOTH_AUTOPLAY = "com.lostf1sh.pixelplayeross.ACTION_BLUETOOTH_AUTOPLAY"
+        private const val BLUETOOTH_AUTOPLAY_ROUTE_TIMEOUT_MS = 10_000L
+        private const val BLUETOOTH_AUTOPLAY_ROUTE_POLL_MS = 500L
+        private const val BLUETOOTH_AUTOPLAY_SETTLE_MS = 1_000L
         const val EXTRA_FORCE_FOREGROUND_ON_START =
             "com.lostf1sh.pixelplayeross.extra.FORCE_FOREGROUND_ON_START"
         private const val PLAYBACK_SNAPSHOT_DEBOUNCE_MS = 1500L
@@ -923,6 +927,7 @@ class MusicService : MediaSessionService() {
                     player.repeatMode = newMode
                     requestWidgetFullUpdate(force = true)
                 }
+                ACTION_BLUETOOTH_AUTOPLAY -> handleBluetoothAutoPlay()
                 ACTION_SLEEP_TIMER_EXPIRED -> {
                     Timber.tag(TAG).d("Sleep timer backstop alarm received.")
                     sleepTimerController.onDurationExpired()
@@ -1338,6 +1343,50 @@ class MusicService : MediaSessionService() {
         }
         headsetReconnectCallback = null
         clearHeadsetReconnectResume()
+    }
+
+    private var bluetoothAutoPlayJob: Job? = null
+
+    /**
+     * Starts playback after a Bluetooth audio device connected. Waits until Android has
+     * actually routed audio to the device (the ACL broadcast arrives earlier), restores the
+     * saved queue when the service was cold-started, then plays unless something already is.
+     */
+    private fun handleBluetoothAutoPlay() {
+        bluetoothAutoPlayJob?.cancel()
+        bluetoothAutoPlayJob = serviceScope.launch {
+            val deadline = SystemClock.elapsedRealtime() + BLUETOOTH_AUTOPLAY_ROUTE_TIMEOUT_MS
+            while (!hasBluetoothAudioOutput() && SystemClock.elapsedRealtime() < deadline) {
+                delay(BLUETOOTH_AUTOPLAY_ROUTE_POLL_MS)
+            }
+            if (!hasBluetoothAudioOutput()) {
+                Timber.tag(TAG).d("Bluetooth autoplay: no Bluetooth audio route, skipping")
+                return@launch
+            }
+            if (!userPreferencesRepository.bluetoothAutoPlayFlow.first()) return@launch
+            delay(BLUETOOTH_AUTOPLAY_SETTLE_MS)
+            restorePlaybackQueueSnapshotIfNeeded()
+            withContext(Dispatchers.Main.immediate) {
+                val player = mediaSession?.player ?: engine.masterPlayer
+                if (player.isPlaying || player.mediaItemCount == 0) return@withContext
+                Timber.tag(TAG).d("Bluetooth autoplay: starting playback")
+                if (player.playbackState == Player.STATE_IDLE) player.prepare()
+                player.play()
+            }
+        }
+    }
+
+    private fun hasBluetoothAudioOutput(): Boolean {
+        return audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { device ->
+            when (device.type) {
+                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+                AudioDeviceInfo.TYPE_BLE_HEADSET,
+                AudioDeviceInfo.TYPE_BLE_SPEAKER,
+                AudioDeviceInfo.TYPE_HEARING_AID -> true
+                else -> false
+            }
+        }
     }
 
     private fun maybeResumeAfterHeadsetReconnect() {

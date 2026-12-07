@@ -12,7 +12,10 @@ import androidx.compose.ui.draw.rotate
 import android.app.Activity
 import android.content.Context
 import android.net.Uri
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Build
+import androidx.core.content.ContextCompat
 import android.os.Environment
 import android.os.SystemClock
 import android.text.format.Formatter
@@ -1031,6 +1034,11 @@ fun SettingsCategoryScreen(
                                 }
                             }
 
+                            val bluetoothAutoPlayPermissionLauncher = rememberLauncherForActivityResult(
+                                ActivityResultContracts.RequestPermission()
+                            ) { granted ->
+                                if (granted) settingsViewModel.setBluetoothAutoPlay(true)
+                            }
                             SettingsSubsection(title = stringResource(R.string.setcat_headphones)) {
                                 SwitchSettingItem(
                                     title = stringResource(R.string.setcat_headphones_resume_title),
@@ -1039,6 +1047,26 @@ fun SettingsCategoryScreen(
                                     onCheckedChange = { settingsViewModel.setResumeOnHeadsetReconnect(it) },
                                     leadingIcon = { Icon(painterResource(R.drawable.rounded_headphones_24), null, tint = MaterialTheme.colorScheme.secondary) },
                                     modifier = Modifier.settingHighlight("item_playback_headset_resume", highlightKey)
+                                )
+                                SwitchSettingItem(
+                                    title = stringResource(R.string.setcat_bluetooth_autoplay_title),
+                                    subtitle = stringResource(R.string.setcat_bluetooth_autoplay_subtitle),
+                                    checked = uiState.bluetoothAutoPlay,
+                                    onCheckedChange = { enabled ->
+                                        val needsPermission = enabled &&
+                                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                                            ContextCompat.checkSelfPermission(
+                                                context,
+                                                Manifest.permission.BLUETOOTH_CONNECT
+                                            ) != PackageManager.PERMISSION_GRANTED
+                                        if (needsPermission) {
+                                            bluetoothAutoPlayPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                                        } else {
+                                            settingsViewModel.setBluetoothAutoPlay(enabled)
+                                        }
+                                    },
+                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_headphones_24), null, tint = MaterialTheme.colorScheme.secondary) },
+                                    modifier = Modifier.settingHighlight("item_playback_bluetooth_autoplay", highlightKey)
                                 )
                             }
 

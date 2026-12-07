@@ -142,6 +142,8 @@
     <string name="setcat_haptic_feedback_title">Retroalimentación háptica</string>
     <string name="setcat_haptics">Vibración</string>
     <string name="setcat_headphones">Auriculares</string>
+    <string name="setcat_bluetooth_autoplay_title">Reproducción automática por Bluetooth</string>
+    <string name="setcat_bluetooth_autoplay_subtitle">Empieza a reproducir música cuando se conecta un dispositivo de audio Bluetooth.</string>
     <string name="setcat_headphones_resume_subtitle">Si la reproducción se pausó al quitar los auriculares, reanudar al volver a conectarlos.</string>
     <string name="setcat_headphones_resume_title">Reanudar al reconectar auriculares</string>
     <string name="setcat_home_collage">Collage de inicio</string>

@@ -85,6 +85,7 @@ data class SettingsUiState(
     val keepPlayingInBackground: Boolean = true,
     val keepScreenAwakeWhilePlaying: Boolean = false,
     val resumeOnHeadsetReconnect: Boolean = false,
+    val bluetoothAutoPlay: Boolean = false,
     val showQueueHistory: Boolean = true,
     val isCrossfadeEnabled: Boolean = false,
     val smartCrossfadeEnabled: Boolean = false,
@@ -255,6 +256,12 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             backupManager.getBackupHistory().collect { history ->
                 _uiState.update { it.copy(backupHistory = history.toImmutableList()) }
+            }
+        }
+
+        viewModelScope.launch {
+            userPreferencesRepository.bluetoothAutoPlayFlow.collect { enabled ->
+                _uiState.update { it.copy(bluetoothAutoPlay = enabled) }
             }
         }
 
@@ -766,6 +773,12 @@ class SettingsViewModel @Inject constructor(
     fun setKeepScreenAwakeWhilePlaying(enabled: Boolean) {
         viewModelScope.launch {
             userPreferencesRepository.setKeepScreenAwakeWhilePlaying(enabled)
+        }
+    }
+
+    fun setBluetoothAutoPlay(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.setBluetoothAutoPlay(enabled)
         }
     }
 

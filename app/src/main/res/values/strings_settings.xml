@@ -194,6 +194,8 @@
     <string name="setcat_gain_mode_track">Track</string>
     <string name="setcat_gain_mode_album">Album</string>
     <string name="setcat_headphones">Headphones</string>
+    <string name="setcat_bluetooth_autoplay_title">Bluetooth auto play</string>
+    <string name="setcat_bluetooth_autoplay_subtitle">Starts playing music when a Bluetooth audio device connects.</string>
     <string name="setcat_headphones_resume_title">Resume when headphones reconnect</string>
     <string name="setcat_headphones_resume_subtitle">If playback paused because headphones were removed, resume automatically when they connect again.</string>
     <string name="setcat_queue_transitions">Queue and Transitions</string>

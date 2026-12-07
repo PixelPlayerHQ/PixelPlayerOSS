@@ -190,6 +190,8 @@ class MusicService : MediaSessionService() {
     @Inject
     lateinit var userPreferencesRepository: UserPreferencesRepository
     @Inject
+    lateinit var playlistPreferencesRepository: com.lostf1sh.pixelplayeross.data.preferences.PlaylistPreferencesRepository
+    @Inject
     lateinit var themePreferencesRepository: ThemePreferencesRepository
     @Inject
     lateinit var equalizerManager: EqualizerManager
@@ -260,6 +262,12 @@ class MusicService : MediaSessionService() {
         private const val TAG = "MusicService_PixelPlayer"
         const val NOTIFICATION_ID = 101
         const val ACTION_SLEEP_TIMER_EXPIRED = "com.lostf1sh.pixelplayeross.ACTION_SLEEP_TIMER_EXPIRED"
+        const val ACTION_BLUETOOTH_AUTOPLAY = "com.lostf1sh.pixelplayeross.ACTION_BLUETOOTH_AUTOPLAY"
+        const val ACTION_QS_TILE_PLAY = "com.lostf1sh.pixelplayeross.ACTION_QS_TILE_PLAY"
+        private const val BLUETOOTH_AUTOPLAY_ROUTE_TIMEOUT_MS = 10_000L
+        private const val BLUETOOTH_AUTOPLAY_ROUTE_POLL_MS = 500L
+        private const val BLUETOOTH_AUTOPLAY_SETTLE_MS = 1_000L
+        private const val BLUETOOTH_AUTOPLAY_SHUFFLE_ALL_LIMIT = 500
         const val EXTRA_FORCE_FOREGROUND_ON_START =
             "com.lostf1sh.pixelplayeross.extra.FORCE_FOREGROUND_ON_START"
         private const val PLAYBACK_SNAPSHOT_DEBOUNCE_MS = 1500L
@@ -842,7 +850,10 @@ class MusicService : MediaSessionService() {
         val forcedForegroundStart =
             intent?.getBooleanExtra(EXTRA_FORCE_FOREGROUND_ON_START, false) == true
         val isMediaButtonIntent = intent?.action == Intent.ACTION_MEDIA_BUTTON
-        val needsTemporaryForeground = requiresTemporaryForegroundForStart(
+        val isBluetoothAutoPlayStart =
+            intent?.action == ACTION_BLUETOOTH_AUTOPLAY || intent?.action == ACTION_QS_TILE_PLAY
+        val needsTemporaryForeground = !(intent?.action == ACTION_QS_TILE_PLAY && isServiceAlreadyForeground()) &&
+            requiresTemporaryForegroundForStart(
             forcedForegroundStart = forcedForegroundStart,
             pendingTemporaryForegroundStart = pendingTemporaryForegroundStart,
             isMediaButtonIntent = isMediaButtonIntent,
@@ -923,6 +934,8 @@ class MusicService : MediaSessionService() {
                     player.repeatMode = newMode
                     requestWidgetFullUpdate(force = true)
                 }
+                ACTION_BLUETOOTH_AUTOPLAY -> handleBluetoothAutoPlay()
+                ACTION_QS_TILE_PLAY -> handleQsTilePlay()
                 ACTION_SLEEP_TIMER_EXPIRED -> {
                     Timber.tag(TAG).d("Sleep timer backstop alarm received.")
                     sleepTimerController.onDurationExpired()
@@ -942,7 +955,7 @@ class MusicService : MediaSessionService() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (needsTemporaryForeground || startedTemporaryForegroundInOnCreate) {
+        if (!isBluetoothAutoPlayStart && (needsTemporaryForeground || startedTemporaryForegroundInOnCreate)) {
             if (mediaSession?.player?.hasForegroundPlaybackIntent() != true) {
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 clearTemporaryForegroundNotification()
@@ -1338,6 +1351,162 @@ class MusicService : MediaSessionService() {
         }
         headsetReconnectCallback = null
         clearHeadsetReconnectResume()
+    }
+
+    private var bluetoothAutoPlayJob: Job? = null
+
+    /**
+     * Starts playback after a Bluetooth audio device connected. Waits until Android has
+     * actually routed audio to the device (the ACL broadcast arrives earlier), restores the
+     * saved queue when the service was cold-started, then plays unless something already is.
+     */
+    private fun handleBluetoothAutoPlay() = launchAutoPlayJob {
+        runBluetoothAutoPlay()
+        true
+    }
+
+    private fun handleQsTilePlay() = launchAutoPlayJob { runQsTilePlay() }
+
+    /** [block] returns false when the foreground state should be left to Media3 as is. */
+    private fun launchAutoPlayJob(block: suspend () -> Boolean) {
+        // Media3 only manages the notification of sessions the service knows about, and it
+        // normally learns about them when a controller (the app UI) connects. With the app
+        // closed nobody connects, so register the session ourselves or no media card shows.
+        mediaSession?.let { session -> runCatching { addSession(session) } }
+        bluetoothAutoPlayJob?.cancel()
+        bluetoothAutoPlayJob = serviceScope.launch {
+            val self = coroutineContext[Job]
+            var finishForeground = true
+            try {
+                finishForeground = block()
+            } finally {
+                // Android 15+ ignores audio focus requests from apps that are neither on screen
+                // nor running a foreground service, so the service stays foreground until
+                // playback has started (or we gave up).
+                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main.immediate) {
+                    if (finishForeground && bluetoothAutoPlayJob === self) finishBluetoothAutoPlayForeground()
+                }
+            }
+        }
+    }
+
+    private suspend fun finishBluetoothAutoPlayForeground() {
+        val player = mediaSession?.player ?: engine.masterPlayer
+        if (player.hasForegroundPlaybackIntent()) {
+            delay(2_000L)
+            clearTemporaryForegroundNotification()
+        } else {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            clearTemporaryForegroundNotification()
+            stopSelf()
+        }
+    }
+
+    private suspend fun runBluetoothAutoPlay() {
+        run {
+            val deadline = SystemClock.elapsedRealtime() + BLUETOOTH_AUTOPLAY_ROUTE_TIMEOUT_MS
+            while (!hasBluetoothAudioOutput() && SystemClock.elapsedRealtime() < deadline) {
+                delay(BLUETOOTH_AUTOPLAY_ROUTE_POLL_MS)
+            }
+            if (!hasBluetoothAudioOutput()) {
+                Timber.tag(TAG).d("Bluetooth autoplay: no Bluetooth audio route, skipping")
+                return
+            }
+            if (!userPreferencesRepository.bluetoothAutoPlayFlow.first()) return
+            delay(BLUETOOTH_AUTOPLAY_SETTLE_MS)
+            if (withContext(Dispatchers.Main.immediate) { engine.masterPlayer.isPlaying }) return
+            val source = userPreferencesRepository.bluetoothAutoPlaySourceFlow.first()
+            loadSourceOrResumeOrShuffle(source)
+            withContext(Dispatchers.Main.immediate) {
+                val player = mediaSession?.player ?: engine.masterPlayer
+                if (player.isPlaying || player.mediaItemCount == 0) return@withContext
+                Timber.tag(TAG).d("Bluetooth autoplay: starting playback")
+                if (player.playbackState == Player.STATE_IDLE) player.prepare()
+                player.play()
+            }
+        }
+    }
+
+    /** Quick Settings tile: pauses if playing, otherwise plays the configured source. */
+    private suspend fun runQsTilePlay(): Boolean {
+        val pausedByToggle = withContext(Dispatchers.Main.immediate) {
+            val player = engine.masterPlayer
+            if (player.isPlaying) {
+                player.pause()
+                true
+            } else {
+                false
+            }
+        }
+        if (pausedByToggle) return false
+
+        val source = userPreferencesRepository.qsTilePlaySourceFlow.first()
+        loadSourceOrResumeOrShuffle(source)
+        withContext(Dispatchers.Main.immediate) {
+            val player = mediaSession?.player ?: engine.masterPlayer
+            if (player.mediaItemCount == 0) return@withContext
+            if (player.playbackState == Player.STATE_IDLE) player.prepare()
+            player.play()
+        }
+        return true
+    }
+
+    /**
+     * Loads the configured source; for "last queue" resumes the saved queue, and when there is
+     * nothing to resume (fresh install, queue closed) falls back to shuffling the library so
+     * the action never silently does nothing.
+     */
+    private suspend fun loadSourceOrResumeOrShuffle(source: String) {
+        if (loadBluetoothAutoPlaySource(source)) return
+        restorePlaybackQueueSnapshotIfNeeded()
+        val hasQueue = withContext(Dispatchers.Main.immediate) { engine.masterPlayer.mediaItemCount > 0 }
+        if (!hasQueue) {
+            loadBluetoothAutoPlaySource(com.lostf1sh.pixelplayeross.data.preferences.BluetoothAutoPlaySource.SHUFFLE_ALL)
+        }
+    }
+
+    /** Loads the user's chosen Bluetooth auto play source into the player. False = use last queue. */
+    private suspend fun loadBluetoothAutoPlaySource(source: String): Boolean {
+        val playlistId = com.lostf1sh.pixelplayeross.data.preferences.BluetoothAutoPlaySource.playlistIdOrNull(source)
+        val songs = when {
+            source == com.lostf1sh.pixelplayeross.data.preferences.BluetoothAutoPlaySource.SHUFFLE_ALL ->
+                musicRepository.getAllSongsOnce().shuffled().take(BLUETOOTH_AUTOPLAY_SHUFFLE_ALL_LIMIT)
+            playlistId != null -> {
+                val playlist = playlistPreferencesRepository.getPlaylistsOnce()
+                    .firstOrNull { it.id == playlistId } ?: return false
+                val songsById = musicRepository.getSongsByIdsOnce(playlist.songIds).associateBy { it.id }
+                playlist.songIds.mapNotNull { songsById[it] }
+            }
+            else -> return false
+        }
+        if (songs.isEmpty()) return false
+
+        val items = songs.map { song ->
+            val item = MediaItemBuilder.build(song)
+            if (playlistId != null) MediaItemBuilder.withPlaylistId(item, playlistId) else item
+        }.toMutableList()
+        runCatching { engine.resolveMediaItem(items[0]) }.getOrNull()?.let { items[0] = it }
+
+        return withContext(Dispatchers.Main.immediate) {
+            val player = engine.masterPlayer
+            if (player.isPlaying) return@withContext true
+            player.setMediaItems(items, 0, 0L)
+            player.prepare()
+            true
+        }
+    }
+
+    private fun hasBluetoothAudioOutput(): Boolean {
+        return audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { device ->
+            when (device.type) {
+                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+                AudioDeviceInfo.TYPE_BLE_HEADSET,
+                AudioDeviceInfo.TYPE_BLE_SPEAKER,
+                AudioDeviceInfo.TYPE_HEARING_AID -> true
+                else -> false
+            }
+        }
     }
 
     private fun maybeResumeAfterHeadsetReconnect() {

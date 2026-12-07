@@ -183,10 +183,12 @@
 
         <receiver android:name=".data.service.SleepTimerReceiver" android:exported="false" />
 
-        <!-- Starts playback when a Bluetooth audio device connects (opt-in setting) -->
+        <!-- Starts playback when a Bluetooth audio device connects (opt-in setting).
+             Must be exported: ACL_CONNECTED is sent by the Bluetooth app (uid 1002), and
+             non-exported receivers silently drop broadcasts from other uids. -->
         <receiver
             android:name=".data.service.BluetoothAutoPlayReceiver"
-            android:exported="false">
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
             </intent-filter>

@@ -1416,9 +1416,7 @@ class MusicService : MediaSessionService() {
             delay(BLUETOOTH_AUTOPLAY_SETTLE_MS)
             if (withContext(Dispatchers.Main.immediate) { engine.masterPlayer.isPlaying }) return
             val source = userPreferencesRepository.bluetoothAutoPlaySourceFlow.first()
-            if (!loadBluetoothAutoPlaySource(source)) {
-                restorePlaybackQueueSnapshotIfNeeded()
-            }
+            loadSourceOrResumeOrShuffle(source)
             withContext(Dispatchers.Main.immediate) {
                 val player = mediaSession?.player ?: engine.masterPlayer
                 if (player.isPlaying || player.mediaItemCount == 0) return@withContext
@@ -1443,9 +1441,7 @@ class MusicService : MediaSessionService() {
         if (pausedByToggle) return false
 
         val source = userPreferencesRepository.qsTilePlaySourceFlow.first()
-        if (!loadBluetoothAutoPlaySource(source)) {
-            restorePlaybackQueueSnapshotIfNeeded()
-        }
+        loadSourceOrResumeOrShuffle(source)
         withContext(Dispatchers.Main.immediate) {
             val player = mediaSession?.player ?: engine.masterPlayer
             if (player.mediaItemCount == 0) return@withContext
@@ -1453,6 +1449,20 @@ class MusicService : MediaSessionService() {
             player.play()
         }
         return true
+    }
+
+    /**
+     * Loads the configured source; for "last queue" resumes the saved queue, and when there is
+     * nothing to resume (fresh install, queue closed) falls back to shuffling the library so
+     * the action never silently does nothing.
+     */
+    private suspend fun loadSourceOrResumeOrShuffle(source: String) {
+        if (loadBluetoothAutoPlaySource(source)) return
+        restorePlaybackQueueSnapshotIfNeeded()
+        val hasQueue = withContext(Dispatchers.Main.immediate) { engine.masterPlayer.mediaItemCount > 0 }
+        if (!hasQueue) {
+            loadBluetoothAutoPlaySource(com.lostf1sh.pixelplayeross.data.preferences.BluetoothAutoPlaySource.SHUFFLE_ALL)
+        }
     }
 
     /** Loads the user's chosen Bluetooth auto play source into the player. False = use last queue. */

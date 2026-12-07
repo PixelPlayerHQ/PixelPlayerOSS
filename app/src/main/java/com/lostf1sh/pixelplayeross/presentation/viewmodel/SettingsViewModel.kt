@@ -88,6 +88,7 @@ data class SettingsUiState(
     val bluetoothAutoPlay: Boolean = false,
     val bluetoothAutoPlaySource: String = com.lostf1sh.pixelplayeross.data.preferences.BluetoothAutoPlaySource.LAST_QUEUE,
     val bluetoothAutoPlayPlaylists: List<BluetoothAutoPlayPlaylistOption> = emptyList(),
+    val qsTilePlaySource: String = com.lostf1sh.pixelplayeross.data.preferences.BluetoothAutoPlaySource.LAST_QUEUE,
     val showQueueHistory: Boolean = true,
     val isCrossfadeEnabled: Boolean = false,
     val smartCrossfadeEnabled: Boolean = false,
@@ -271,6 +272,12 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             userPreferencesRepository.bluetoothAutoPlaySourceFlow.collect { source ->
                 _uiState.update { it.copy(bluetoothAutoPlaySource = source) }
+            }
+        }
+
+        viewModelScope.launch {
+            userPreferencesRepository.qsTilePlaySourceFlow.collect { source ->
+                _uiState.update { it.copy(qsTilePlaySource = source) }
             }
         }
 
@@ -794,6 +801,12 @@ class SettingsViewModel @Inject constructor(
     fun setKeepScreenAwakeWhilePlaying(enabled: Boolean) {
         viewModelScope.launch {
             userPreferencesRepository.setKeepScreenAwakeWhilePlaying(enabled)
+        }
+    }
+
+    fun setQsTilePlaySource(source: String) {
+        viewModelScope.launch {
+            userPreferencesRepository.setQsTilePlaySource(source)
         }
     }
 

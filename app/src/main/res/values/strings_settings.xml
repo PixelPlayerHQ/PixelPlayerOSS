@@ -201,6 +201,9 @@
     <string name="setcat_bluetooth_autoplay_source_last">Resume last queue</string>
     <string name="setcat_bluetooth_autoplay_source_shuffle">Shuffle all songs</string>
     <string name="setcat_bluetooth_autoplay_source_missing">Playlist unavailable (resumes last queue)</string>
+    <string name="setcat_qs_tile_section">Quick Settings tile</string>
+    <string name="setcat_qs_tile_source_title">What the Play music tile starts</string>
+    <string name="setcat_qs_tile_hint">Add the "Play music" tile from the Quick Settings edit menu. Tap it to play, tap again to pause.</string>
     <string name="setcat_headphones_resume_title">Resume when headphones reconnect</string>
     <string name="setcat_headphones_resume_subtitle">If playback paused because headphones were removed, resume automatically when they connect again.</string>
     <string name="setcat_queue_transitions">Queue and Transitions</string>

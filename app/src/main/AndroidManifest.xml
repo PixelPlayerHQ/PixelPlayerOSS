@@ -237,6 +237,17 @@
             tools:ignore="ExportedContentProvider" />
 
         <service
+            android:name=".data.service.tile.PlayMusicTileService"
+            android:exported="true"
+            android:label="@string/tile_play_music"
+            android:icon="@drawable/rounded_play_arrow_filled_24"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
             android:name=".data.service.tile.ShuffleAllTileService"
             android:exported="true"
             android:label="@string/tile_shuffle_all"

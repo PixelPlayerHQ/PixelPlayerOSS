@@ -1036,9 +1036,24 @@ fun SettingsCategoryScreen(
                                 }
                             }
 
-                            var showBluetoothAutoPlaySourceDialog by remember { mutableStateOf(false) }
-                            if (showBluetoothAutoPlaySourceDialog) {
-                                val currentSource = uiState.bluetoothAutoPlaySource
+                            var sourceDialogTarget by remember { mutableStateOf<String?>(null) }
+                            val sourceLabelLast = stringResource(R.string.setcat_bluetooth_autoplay_source_last)
+                            val sourceLabelShuffle = stringResource(R.string.setcat_bluetooth_autoplay_source_shuffle)
+                            val sourceLabelMissing = stringResource(R.string.setcat_bluetooth_autoplay_source_missing)
+                            fun sourceLabel(source: String): String = when {
+                                source == BluetoothAutoPlaySource.SHUFFLE_ALL -> sourceLabelShuffle
+                                BluetoothAutoPlaySource.playlistIdOrNull(source) != null ->
+                                    uiState.bluetoothAutoPlayPlaylists
+                                        .firstOrNull { BluetoothAutoPlaySource.playlist(it.id) == source }
+                                        ?.name ?: sourceLabelMissing
+                                else -> sourceLabelLast
+                            }
+                            sourceDialogTarget?.let { dialogTarget ->
+                                val currentSource = if (dialogTarget == "tile") {
+                                    uiState.qsTilePlaySource
+                                } else {
+                                    uiState.bluetoothAutoPlaySource
+                                }
                                 val sourceOptions = buildList {
                                     add(BluetoothAutoPlaySource.LAST_QUEUE to stringResource(R.string.setcat_bluetooth_autoplay_source_last))
                                     add(BluetoothAutoPlaySource.SHUFFLE_ALL to stringResource(R.string.setcat_bluetooth_autoplay_source_shuffle))
@@ -1047,7 +1062,7 @@ fun SettingsCategoryScreen(
                                     }
                                 }
                                 AlertDialog(
-                                    onDismissRequest = { showBluetoothAutoPlaySourceDialog = false },
+                                    onDismissRequest = { sourceDialogTarget = null },
                                     title = { Text(stringResource(R.string.setcat_bluetooth_autoplay_source_dialog_title)) },
                                     text = {
                                         LazyColumn {
@@ -1057,8 +1072,12 @@ fun SettingsCategoryScreen(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .clickable {
-                                                            settingsViewModel.setBluetoothAutoPlaySource(key)
-                                                            showBluetoothAutoPlaySourceDialog = false
+                                                            if (dialogTarget == "tile") {
+                                                                settingsViewModel.setQsTilePlaySource(key)
+                                                            } else {
+                                                                settingsViewModel.setBluetoothAutoPlaySource(key)
+                                                            }
+                                                            sourceDialogTarget = null
                                                         }
                                                         .padding(vertical = 8.dp)
                                                 ) {
@@ -1074,7 +1093,7 @@ fun SettingsCategoryScreen(
                                         }
                                     },
                                     confirmButton = {
-                                        TextButton(onClick = { showBluetoothAutoPlaySourceDialog = false }) {
+                                        TextButton(onClick = { sourceDialogTarget = null }) {
                                             Text(stringResource(android.R.string.cancel))
                                         }
                                     }
@@ -1115,24 +1134,31 @@ fun SettingsCategoryScreen(
                                     modifier = Modifier.settingHighlight("item_playback_bluetooth_autoplay", highlightKey)
                                 )
                                 if (uiState.bluetoothAutoPlay) {
-                                    val sourceSubtitle = when {
-                                        uiState.bluetoothAutoPlaySource == BluetoothAutoPlaySource.SHUFFLE_ALL ->
-                                            stringResource(R.string.setcat_bluetooth_autoplay_source_shuffle)
-                                        BluetoothAutoPlaySource.playlistIdOrNull(uiState.bluetoothAutoPlaySource) != null ->
-                                            uiState.bluetoothAutoPlayPlaylists
-                                                .firstOrNull { BluetoothAutoPlaySource.playlist(it.id) == uiState.bluetoothAutoPlaySource }
-                                                ?.name
-                                                ?: stringResource(R.string.setcat_bluetooth_autoplay_source_missing)
-                                        else -> stringResource(R.string.setcat_bluetooth_autoplay_source_last)
-                                    }
+                                    val sourceSubtitle = sourceLabel(uiState.bluetoothAutoPlaySource)
                                     SettingsItem(
                                         title = stringResource(R.string.setcat_bluetooth_autoplay_source_title),
                                         subtitle = sourceSubtitle,
                                         leadingIcon = { Icon(painterResource(R.drawable.rounded_playlist_play_24), null, tint = MaterialTheme.colorScheme.secondary) },
-                                        onClick = { showBluetoothAutoPlaySourceDialog = true },
+                                        onClick = { sourceDialogTarget = "bluetooth" },
                                         modifier = Modifier.settingHighlight("item_playback_bluetooth_autoplay_source", highlightKey)
                                     )
                                 }
+                            }
+
+                            SettingsSubsection(title = stringResource(R.string.setcat_qs_tile_section)) {
+                                SettingsItem(
+                                    title = stringResource(R.string.setcat_qs_tile_source_title),
+                                    subtitle = sourceLabel(uiState.qsTilePlaySource),
+                                    leadingIcon = { Icon(painterResource(R.drawable.rounded_play_arrow_24), null, tint = MaterialTheme.colorScheme.secondary) },
+                                    onClick = { sourceDialogTarget = "tile" },
+                                    modifier = Modifier.settingHighlight("item_playback_qs_tile_source", highlightKey)
+                                )
+                                Text(
+                                    text = stringResource(R.string.setcat_qs_tile_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                                )
                             }
 
                             SettingsSubsection(title = stringResource(R.string.setcat_queue_transitions)) {

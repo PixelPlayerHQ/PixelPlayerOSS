@@ -86,6 +86,8 @@ data class SettingsUiState(
     val keepScreenAwakeWhilePlaying: Boolean = false,
     val resumeOnHeadsetReconnect: Boolean = false,
     val bluetoothAutoPlay: Boolean = false,
+    val bluetoothAutoPlaySource: String = com.lostf1sh.pixelplayeross.data.preferences.BluetoothAutoPlaySource.LAST_QUEUE,
+    val bluetoothAutoPlayPlaylists: List<BluetoothAutoPlayPlaylistOption> = emptyList(),
     val showQueueHistory: Boolean = true,
     val isCrossfadeEnabled: Boolean = false,
     val smartCrossfadeEnabled: Boolean = false,
@@ -207,6 +209,7 @@ class SettingsViewModel @Inject constructor(
     private val syncManager: SyncManager,
     private val lyricsRepository: LyricsRepository,
     private val musicRepository: MusicRepository,
+    private val playlistPreferencesRepository: com.lostf1sh.pixelplayeross.data.preferences.PlaylistPreferencesRepository,
     private val backupManager: BackupManager,
     private val folderArtworkSettingsCoordinator: FolderArtworkSettingsCoordinator,
     @ApplicationContext private val context: Context,
@@ -262,6 +265,24 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             userPreferencesRepository.bluetoothAutoPlayFlow.collect { enabled ->
                 _uiState.update { it.copy(bluetoothAutoPlay = enabled) }
+            }
+        }
+
+        viewModelScope.launch {
+            userPreferencesRepository.bluetoothAutoPlaySourceFlow.collect { source ->
+                _uiState.update { it.copy(bluetoothAutoPlaySource = source) }
+            }
+        }
+
+        viewModelScope.launch {
+            playlistPreferencesRepository.userPlaylistsFlow.collect { playlists ->
+                _uiState.update { state ->
+                    state.copy(
+                        bluetoothAutoPlayPlaylists = playlists
+                            .filter { !it.isQueueGenerated }
+                            .map { BluetoothAutoPlayPlaylistOption(id = it.id, name = it.name) }
+                    )
+                }
             }
         }
 
@@ -773,6 +794,12 @@ class SettingsViewModel @Inject constructor(
     fun setKeepScreenAwakeWhilePlaying(enabled: Boolean) {
         viewModelScope.launch {
             userPreferencesRepository.setKeepScreenAwakeWhilePlaying(enabled)
+        }
+    }
+
+    fun setBluetoothAutoPlaySource(source: String) {
+        viewModelScope.launch {
+            userPreferencesRepository.setBluetoothAutoPlaySource(source)
         }
     }
 
@@ -1324,3 +1351,6 @@ class SettingsViewModel @Inject constructor(
     }
 
 }
+
+/** A user playlist that can be picked as the Bluetooth auto play source. */
+data class BluetoothAutoPlayPlaylistOption(val id: String, val name: String)

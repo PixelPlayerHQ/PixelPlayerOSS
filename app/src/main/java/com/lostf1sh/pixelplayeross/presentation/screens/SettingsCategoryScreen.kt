@@ -118,6 +118,8 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.RadioButton
+import com.lostf1sh.pixelplayeross.data.preferences.BluetoothAutoPlaySource
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -1034,6 +1036,50 @@ fun SettingsCategoryScreen(
                                 }
                             }
 
+                            var showBluetoothAutoPlaySourceDialog by remember { mutableStateOf(false) }
+                            if (showBluetoothAutoPlaySourceDialog) {
+                                val currentSource = uiState.bluetoothAutoPlaySource
+                                val sourceOptions = buildList {
+                                    add(BluetoothAutoPlaySource.LAST_QUEUE to stringResource(R.string.setcat_bluetooth_autoplay_source_last))
+                                    add(BluetoothAutoPlaySource.SHUFFLE_ALL to stringResource(R.string.setcat_bluetooth_autoplay_source_shuffle))
+                                    uiState.bluetoothAutoPlayPlaylists.forEach { playlist ->
+                                        add(BluetoothAutoPlaySource.playlist(playlist.id) to playlist.name)
+                                    }
+                                }
+                                AlertDialog(
+                                    onDismissRequest = { showBluetoothAutoPlaySourceDialog = false },
+                                    title = { Text(stringResource(R.string.setcat_bluetooth_autoplay_source_dialog_title)) },
+                                    text = {
+                                        LazyColumn {
+                                            items(sourceOptions, key = { it.first }) { (key, label) ->
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clickable {
+                                                            settingsViewModel.setBluetoothAutoPlaySource(key)
+                                                            showBluetoothAutoPlaySourceDialog = false
+                                                        }
+                                                        .padding(vertical = 8.dp)
+                                                ) {
+                                                    RadioButton(selected = key == currentSource, onClick = null)
+                                                    Text(
+                                                        text = label,
+                                                        modifier = Modifier.padding(start = 12.dp),
+                                                        maxLines = 2,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    },
+                                    confirmButton = {
+                                        TextButton(onClick = { showBluetoothAutoPlaySourceDialog = false }) {
+                                            Text(stringResource(android.R.string.cancel))
+                                        }
+                                    }
+                                )
+                            }
                             val bluetoothAutoPlayPermissionLauncher = rememberLauncherForActivityResult(
                                 ActivityResultContracts.RequestPermission()
                             ) { granted ->
@@ -1068,6 +1114,25 @@ fun SettingsCategoryScreen(
                                     leadingIcon = { Icon(painterResource(R.drawable.rounded_headphones_24), null, tint = MaterialTheme.colorScheme.secondary) },
                                     modifier = Modifier.settingHighlight("item_playback_bluetooth_autoplay", highlightKey)
                                 )
+                                if (uiState.bluetoothAutoPlay) {
+                                    val sourceSubtitle = when {
+                                        uiState.bluetoothAutoPlaySource == BluetoothAutoPlaySource.SHUFFLE_ALL ->
+                                            stringResource(R.string.setcat_bluetooth_autoplay_source_shuffle)
+                                        BluetoothAutoPlaySource.playlistIdOrNull(uiState.bluetoothAutoPlaySource) != null ->
+                                            uiState.bluetoothAutoPlayPlaylists
+                                                .firstOrNull { BluetoothAutoPlaySource.playlist(it.id) == uiState.bluetoothAutoPlaySource }
+                                                ?.name
+                                                ?: stringResource(R.string.setcat_bluetooth_autoplay_source_missing)
+                                        else -> stringResource(R.string.setcat_bluetooth_autoplay_source_last)
+                                    }
+                                    SettingsItem(
+                                        title = stringResource(R.string.setcat_bluetooth_autoplay_source_title),
+                                        subtitle = sourceSubtitle,
+                                        leadingIcon = { Icon(painterResource(R.drawable.rounded_playlist_play_24), null, tint = MaterialTheme.colorScheme.secondary) },
+                                        onClick = { showBluetoothAutoPlaySourceDialog = true },
+                                        modifier = Modifier.settingHighlight("item_playback_bluetooth_autoplay_source", highlightKey)
+                                    )
+                                }
                             }
 
                             SettingsSubsection(title = stringResource(R.string.setcat_queue_transitions)) {

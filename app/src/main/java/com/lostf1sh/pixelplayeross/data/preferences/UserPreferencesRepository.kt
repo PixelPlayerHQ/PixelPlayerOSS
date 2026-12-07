@@ -188,6 +188,7 @@ constructor(
         val PERSISTENT_SHUFFLE_ENABLED = booleanPreferencesKey("persistent_shuffle_enabled")
         val RESUME_ON_HEADSET_RECONNECT = booleanPreferencesKey("resume_on_headset_reconnect")
         val BLUETOOTH_AUTOPLAY = booleanPreferencesKey("bluetooth_autoplay")
+        val BLUETOOTH_AUTOPLAY_SOURCE = stringPreferencesKey("bluetooth_autoplay_source")
         val SHOW_QUEUE_HISTORY = booleanPreferencesKey("show_queue_history")
         val PLAYBACK_QUEUE_SNAPSHOT = stringPreferencesKey("playback_queue_snapshot_v1")
         val FULL_PLAYER_SHOW_FILE_INFO = booleanPreferencesKey("full_player_show_file_info")
@@ -1058,6 +1059,12 @@ constructor(
                 preferences[PreferencesKeys.BLUETOOTH_AUTOPLAY] ?: false
             }.distinctUntilChanged()
 
+    val bluetoothAutoPlaySourceFlow: Flow<String> =
+            dataStore.data.map { preferences ->
+                preferences[PreferencesKeys.BLUETOOTH_AUTOPLAY_SOURCE]?.takeIf { it.isNotBlank() }
+                    ?: BluetoothAutoPlaySource.LAST_QUEUE
+            }.distinctUntilChanged()
+
     val showQueueHistoryFlow: Flow<Boolean> =
             dataStore.data.map { preferences ->
                 preferences[PreferencesKeys.SHOW_QUEUE_HISTORY] ?: false
@@ -1620,6 +1627,12 @@ constructor(
     suspend fun setKeepScreenAwakeWhilePlaying(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[PreferencesKeys.KEEP_SCREEN_AWAKE_WHILE_PLAYING] = enabled
+        }
+    }
+
+    suspend fun setBluetoothAutoPlaySource(source: String) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.BLUETOOTH_AUTOPLAY_SOURCE] = source
         }
     }
 

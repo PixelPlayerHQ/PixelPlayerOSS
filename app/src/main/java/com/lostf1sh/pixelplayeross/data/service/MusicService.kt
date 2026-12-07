@@ -190,6 +190,8 @@ class MusicService : MediaSessionService() {
     @Inject
     lateinit var userPreferencesRepository: UserPreferencesRepository
     @Inject
+    lateinit var playlistPreferencesRepository: com.lostf1sh.pixelplayeross.data.preferences.PlaylistPreferencesRepository
+    @Inject
     lateinit var themePreferencesRepository: ThemePreferencesRepository
     @Inject
     lateinit var equalizerManager: EqualizerManager
@@ -264,6 +266,7 @@ class MusicService : MediaSessionService() {
         private const val BLUETOOTH_AUTOPLAY_ROUTE_TIMEOUT_MS = 10_000L
         private const val BLUETOOTH_AUTOPLAY_ROUTE_POLL_MS = 500L
         private const val BLUETOOTH_AUTOPLAY_SETTLE_MS = 1_000L
+        private const val BLUETOOTH_AUTOPLAY_SHUFFLE_ALL_LIMIT = 500
         const val EXTRA_FORCE_FOREGROUND_ON_START =
             "com.lostf1sh.pixelplayeross.extra.FORCE_FOREGROUND_ON_START"
         private const val PLAYBACK_SNAPSHOT_DEBOUNCE_MS = 1500L
@@ -1365,7 +1368,11 @@ class MusicService : MediaSessionService() {
             }
             if (!userPreferencesRepository.bluetoothAutoPlayFlow.first()) return@launch
             delay(BLUETOOTH_AUTOPLAY_SETTLE_MS)
-            restorePlaybackQueueSnapshotIfNeeded()
+            if (withContext(Dispatchers.Main.immediate) { engine.masterPlayer.isPlaying }) return@launch
+            val source = userPreferencesRepository.bluetoothAutoPlaySourceFlow.first()
+            if (!loadBluetoothAutoPlaySource(source)) {
+                restorePlaybackQueueSnapshotIfNeeded()
+            }
             withContext(Dispatchers.Main.immediate) {
                 val player = mediaSession?.player ?: engine.masterPlayer
                 if (player.isPlaying || player.mediaItemCount == 0) return@withContext
@@ -1373,6 +1380,37 @@ class MusicService : MediaSessionService() {
                 if (player.playbackState == Player.STATE_IDLE) player.prepare()
                 player.play()
             }
+        }
+    }
+
+    /** Loads the user's chosen Bluetooth auto play source into the player. False = use last queue. */
+    private suspend fun loadBluetoothAutoPlaySource(source: String): Boolean {
+        val playlistId = com.lostf1sh.pixelplayeross.data.preferences.BluetoothAutoPlaySource.playlistIdOrNull(source)
+        val songs = when {
+            source == com.lostf1sh.pixelplayeross.data.preferences.BluetoothAutoPlaySource.SHUFFLE_ALL ->
+                musicRepository.getAllSongsOnce().shuffled().take(BLUETOOTH_AUTOPLAY_SHUFFLE_ALL_LIMIT)
+            playlistId != null -> {
+                val playlist = playlistPreferencesRepository.getPlaylistsOnce()
+                    .firstOrNull { it.id == playlistId } ?: return false
+                val songsById = musicRepository.getSongsByIdsOnce(playlist.songIds).associateBy { it.id }
+                playlist.songIds.mapNotNull { songsById[it] }
+            }
+            else -> return false
+        }
+        if (songs.isEmpty()) return false
+
+        val items = songs.map { song ->
+            val item = MediaItemBuilder.build(song)
+            if (playlistId != null) MediaItemBuilder.withPlaylistId(item, playlistId) else item
+        }.toMutableList()
+        runCatching { engine.resolveMediaItem(items[0]) }.getOrNull()?.let { items[0] = it }
+
+        return withContext(Dispatchers.Main.immediate) {
+            val player = engine.masterPlayer
+            if (player.isPlaying) return@withContext true
+            player.setMediaItems(items, 0, 0L)
+            player.prepare()
+            true
         }
     }
 

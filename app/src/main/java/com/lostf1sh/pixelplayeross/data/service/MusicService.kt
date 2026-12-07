@@ -849,6 +849,7 @@ class MusicService : MediaSessionService() {
         val forcedForegroundStart =
             intent?.getBooleanExtra(EXTRA_FORCE_FOREGROUND_ON_START, false) == true
         val isMediaButtonIntent = intent?.action == Intent.ACTION_MEDIA_BUTTON
+        val isBluetoothAutoPlayStart = intent?.action == ACTION_BLUETOOTH_AUTOPLAY
         val needsTemporaryForeground = requiresTemporaryForegroundForStart(
             forcedForegroundStart = forcedForegroundStart,
             pendingTemporaryForegroundStart = pendingTemporaryForegroundStart,
@@ -950,7 +951,7 @@ class MusicService : MediaSessionService() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (needsTemporaryForeground || startedTemporaryForegroundInOnCreate) {
+        if (!isBluetoothAutoPlayStart && (needsTemporaryForeground || startedTemporaryForegroundInOnCreate)) {
             if (mediaSession?.player?.hasForegroundPlaybackIntent() != true) {
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 clearTemporaryForegroundNotification()
@@ -1358,17 +1359,45 @@ class MusicService : MediaSessionService() {
     private fun handleBluetoothAutoPlay() {
         bluetoothAutoPlayJob?.cancel()
         bluetoothAutoPlayJob = serviceScope.launch {
+            val self = coroutineContext[Job]
+            try {
+                runBluetoothAutoPlay()
+            } finally {
+                // Android 15+ ignores audio focus requests from apps that are neither on screen
+                // nor running a foreground service, so the service stays foreground until
+                // playback has started (or we gave up).
+                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main.immediate) {
+                    if (bluetoothAutoPlayJob === self) finishBluetoothAutoPlayForeground()
+                }
+            }
+        }
+    }
+
+    private suspend fun finishBluetoothAutoPlayForeground() {
+        val player = mediaSession?.player ?: engine.masterPlayer
+        if (player.hasForegroundPlaybackIntent()) {
+            delay(2_000L)
+            clearTemporaryForegroundNotification()
+        } else {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            clearTemporaryForegroundNotification()
+            stopSelf()
+        }
+    }
+
+    private suspend fun runBluetoothAutoPlay() {
+        run {
             val deadline = SystemClock.elapsedRealtime() + BLUETOOTH_AUTOPLAY_ROUTE_TIMEOUT_MS
             while (!hasBluetoothAudioOutput() && SystemClock.elapsedRealtime() < deadline) {
                 delay(BLUETOOTH_AUTOPLAY_ROUTE_POLL_MS)
             }
             if (!hasBluetoothAudioOutput()) {
                 Timber.tag(TAG).d("Bluetooth autoplay: no Bluetooth audio route, skipping")
-                return@launch
+                return
             }
-            if (!userPreferencesRepository.bluetoothAutoPlayFlow.first()) return@launch
+            if (!userPreferencesRepository.bluetoothAutoPlayFlow.first()) return
             delay(BLUETOOTH_AUTOPLAY_SETTLE_MS)
-            if (withContext(Dispatchers.Main.immediate) { engine.masterPlayer.isPlaying }) return@launch
+            if (withContext(Dispatchers.Main.immediate) { engine.masterPlayer.isPlaying }) return
             val source = userPreferencesRepository.bluetoothAutoPlaySourceFlow.first()
             if (!loadBluetoothAutoPlaySource(source)) {
                 restorePlaybackQueueSnapshotIfNeeded()

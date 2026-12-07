@@ -61,20 +61,16 @@ class BluetoothAutoPlayReceiver : BroadcastReceiver() {
         val serviceIntent = Intent().apply {
             component = ComponentName(context, MusicService::class.java)
             action = MusicService.ACTION_BLUETOOTH_AUTOPLAY
+            // Always start as a foreground service: Android 15+ ignores audio focus
+            // requests from background apps that are not running one.
+            putExtra(MusicService.EXTRA_FORCE_FOREGROUND_ON_START, true)
         }
+        MusicService.markPendingTemporaryForegroundStart()
         try {
-            context.startService(serviceIntent)
-        } catch (e: IllegalStateException) {
-            // Background start denied: retry as a foreground service so a cold
-            // MusicService can promote itself in onCreate.
-            serviceIntent.putExtra(MusicService.EXTRA_FORCE_FOREGROUND_ON_START, true)
-            MusicService.markPendingTemporaryForegroundStart()
-            try {
-                context.startForegroundService(serviceIntent)
-            } catch (throwable: Throwable) {
-                MusicService.unmarkPendingTemporaryForegroundStart()
-                Timber.tag(TAG).w(throwable, "Bluetooth autoplay start denied")
-            }
+            context.startForegroundService(serviceIntent)
+        } catch (throwable: Throwable) {
+            MusicService.unmarkPendingTemporaryForegroundStart()
+            Timber.tag(TAG).w(throwable, "Bluetooth autoplay start denied")
         }
     }
 

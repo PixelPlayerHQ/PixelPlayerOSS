@@ -16,7 +16,7 @@
   <a href="https://github.com/sponsors/lostf1sh">
     <img src="https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub Sponsors">
   </a>
-  <img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 11+">
+  <img src="https://img.shields.io/badge/Android-8%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 8+">
   <img src="https://img.shields.io/badge/License-GPLv3-blue?style=for-the-badge" alt="GPLv3 license">
 </p>
 
@@ -74,7 +74,7 @@ LRCLIB and Deezer can be enabled during first-run setup or later from `Settings 
 
 | Requirement | Version |
 | --- | --- |
-| Android | 11 or newer, API 30+ |
+| Android | 8 or newer, API 26+ (Android 11+ uses the original code paths) |
 | JDK | 21 |
 | Android SDK | compile/target 37 |
 

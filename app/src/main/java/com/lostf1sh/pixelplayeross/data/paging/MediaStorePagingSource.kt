@@ -9,6 +9,7 @@ import com.lostf1sh.pixelplayeross.data.model.Song
 import com.lostf1sh.pixelplayeross.utils.AlbumArtUtils
 import com.lostf1sh.pixelplayeross.utils.normalizeMetadataText
 import com.lostf1sh.pixelplayeross.utils.normalizeMetadataTextOrEmpty
+import com.lostf1sh.pixelplayeross.utils.isLegacyAndroid
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -99,7 +100,8 @@ class MediaStorePagingSource(
             MediaStore.Audio.Media.YEAR,
             MediaStore.Audio.Media.DATE_ADDED,
             MediaStore.Audio.Media.DATE_MODIFIED,
-            MediaStore.Audio.Media.ALBUM_ARTIST
+            // ALBUM_ARTIST is a MediaStore column from Android 11 only.
+            *(if (isLegacyAndroid) emptyArray<String>() else arrayOf(MediaStore.Audio.Media.ALBUM_ARTIST))
         )
 
         context.contentResolver.query(

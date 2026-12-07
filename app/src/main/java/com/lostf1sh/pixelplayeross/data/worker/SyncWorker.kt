@@ -939,7 +939,6 @@ constructor(
                 MediaStore.Audio.Media.ARTIST_ID,
                 MediaStore.Audio.Media.ALBUM,
                 MediaStore.Audio.Media.ALBUM_ID,
-                MediaStore.Audio.Media.ALBUM_ARTIST,
                 MediaStore.Audio.Media.DURATION,
                 MediaStore.Audio.Media.DATA,
                 MediaStore.Audio.Media.MIME_TYPE,
@@ -949,7 +948,10 @@ constructor(
                 MediaStore.Audio.Media.DATE_MODIFIED
         )
 
+        // GENRE and ALBUM_ARTIST are MediaStore columns from Android 11; asking for them on an
+        // older version fails the whole query. The cursor reads below tolerate a missing column.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            projectionList.add(MediaStore.Audio.Media.ALBUM_ARTIST)
             projectionList.add(MediaStore.Audio.Media.GENRE)
         }
 

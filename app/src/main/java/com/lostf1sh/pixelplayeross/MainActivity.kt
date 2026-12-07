@@ -151,6 +151,7 @@ import com.lostf1sh.pixelplayeross.ui.theme.LocalShowScrollbar
 import com.lostf1sh.pixelplayeross.utils.AppLocaleManager
 import com.lostf1sh.pixelplayeross.utils.CrashHandler
 import com.lostf1sh.pixelplayeross.utils.LogUtils
+import com.lostf1sh.pixelplayeross.utils.isLegacyAndroid
 import com.lostf1sh.pixelplayeross.utils.PhoneOrientationPolicy
 import com.lostf1sh.pixelplayeross.utils.shouldKeepScreenAwake
 import dagger.hilt.android.AndroidEntryPoint
@@ -230,6 +231,10 @@ class MainActivity : ComponentActivity() {
      * telemetry, so swallow the OEM bug instead of crashing on cold start.
      */
     override fun reportFullyDrawn() {
+        if (!isLegacyAndroid) {
+            super.reportFullyDrawn()
+            return
+        }
         try {
             super.reportFullyDrawn()
         } catch (security: SecurityException) {

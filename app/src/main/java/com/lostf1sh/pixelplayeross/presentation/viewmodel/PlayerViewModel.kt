@@ -4491,8 +4491,10 @@ class PlayerViewModel @Inject constructor(
 
                 if (localSongsNeedingPermission.isNotEmpty()) {
                     val uris = localSongsNeedingPermission.mapNotNull { (_, songId) ->
-                        com.lostf1sh.pixelplayeross.utils.MediaStorePermissionHelper
-                            .getMediaStoreUri(context, songId)
+                        android.provider.MediaStore.Audio.Media.getContentUri(
+                            android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY,
+                            songId
+                        )
                     }
 
                     if (uris.isNotEmpty()) {

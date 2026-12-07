@@ -31,6 +31,8 @@ import com.lostf1sh.pixelplayeross.data.worker.collectArtistNames
 import com.lostf1sh.pixelplayeross.utils.AlbumArtUtils
 import com.lostf1sh.pixelplayeross.utils.LocalArtworkUri
 import com.lostf1sh.pixelplayeross.utils.MediaStorePermissionHelper
+import com.lostf1sh.pixelplayeross.utils.isAndroid10
+import com.lostf1sh.pixelplayeross.utils.isLegacyAndroid
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -525,7 +527,7 @@ class SongMetadataEditor(
                 // writable after a grant, so a path write there must first fail (and ask for
                 // consent) instead of being attempted directly.
                 val needsContentResolverWriteBack = fileExists && (
-                    Build.VERSION.SDK_INT == Build.VERSION_CODES.Q ||
+                    isAndroid10 ||
                         !File(finalFilePath).canWrite()
                 )
                 val fileUpdateSuccess = if (!fileExists) {
@@ -688,7 +690,7 @@ class SongMetadataEditor(
                 return false
             }
             val editedBytes = tempFile.length()
-            if (Build.VERSION.SDK_INT != Build.VERSION_CODES.Q && originalFile.canWrite()) {
+            if (!isAndroid10 && originalFile.canWrite()) {
                 replaceFileContentSafely(tempFile, originalFile, song)
             } else if (!writeBackViaContentResolver(song, tempFile, originalFile)) {
                 return false
@@ -701,8 +703,10 @@ class SongMetadataEditor(
             throw e
         } catch (e: SecurityException) {
             // A MediaStore write on Android 10 asks for this: the caller turns it into a consent
-            // dialog and retries the edit.
-            throw e
+            // dialog and retries the edit. Other versions keep treating it as a failed pipeline.
+            if (isAndroid10) throw e
+            Timber.tag(TAG).e(e, "METADATA_EDIT: Extension-swap pipeline failed for $originalPath")
+            false
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "METADATA_EDIT: Extension-swap pipeline failed for $originalPath")
             false
@@ -727,20 +731,22 @@ class SongMetadataEditor(
         // dialog; copyIntoDestination swallows it as a failed attempt, so remember it and surface
         // it once the write-back has given up.
         var openFailure: Throwable? = null
+        val openThroughRow: () -> OutputStream? = {
+            try {
+                destination.row?.let(::openTruncatedViaContentResolver)
+            } catch (e: SecurityException) {
+                openFailure = e
+                throw e
+            }
+        }
         val result = writeBackEditedCopy(
             source = source,
             target = song,
             store = pendingWriteBacks,
             originalLength = original.length(),
             availableBytes = destination.availableBytes(),
-            openDestination = {
-                try {
-                    destination.row?.let(::openTruncatedViaContentResolver)
-                } catch (e: SecurityException) {
-                    openFailure = e
-                    throw e
-                }
-            }
+            // Android 11+ keeps the original rule: the file when it is writable, else the row.
+            openDestination = if (isAndroid10) openThroughRow else destination::openTruncated
         )
         return when (result) {
             WriteBackResult.Written -> {
@@ -748,7 +754,7 @@ class SongMetadataEditor(
                 true
             }
             WriteBackResult.NotStarted -> {
-                openFailure?.let { throw it }
+                if (isAndroid10) openFailure?.let { throw it }
                 Timber.tag(TAG).e("METADATA_EDIT: Could not write back to ${song.path}; original left unchanged")
                 false
             }
@@ -935,7 +941,7 @@ class SongMetadataEditor(
 
     /** The system consent dialog an Android 10 scoped-storage write refused with, when there is one. */
     private fun writeConsentIntentSender(exception: Throwable): IntentSender? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        if (!isAndroid10) return null
         return MediaStorePermissionHelper.writeRequestIntentSenderFrom(exception)
     }
 
@@ -1452,11 +1458,15 @@ class SongMetadataEditor(
                 put(MediaStore.Audio.Media.TITLE, title)
                 put(MediaStore.Audio.Media.ARTIST, artist)
                 put(MediaStore.Audio.Media.ALBUM, album)
-                put(MediaStore.Audio.Media.GENRE, genre)
+                // GENRE and ALBUM_ARTIST are MediaStore columns from Android 11; older versions
+                // reject them and pick the tags up from the file when it is scanned again.
+                if (!isLegacyAndroid) {
+                    put(MediaStore.Audio.Media.GENRE, genre)
+                }
                 val encodedTrack = ((discNumber ?: 0) * 1000) + trackNumber
                 put(MediaStore.Audio.Media.TRACK, encodedTrack)
                 put(MediaStore.Audio.Media.DATE_MODIFIED, System.currentTimeMillis() / 1000)
-                if (!albumArtist.isNullOrBlank()) {
+                if (!isLegacyAndroid && !albumArtist.isNullOrBlank()) {
                     put(MediaStore.Audio.Media.ALBUM_ARTIST, albumArtist)
                 }
             }

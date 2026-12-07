@@ -65,6 +65,7 @@ import androidx.compose.ui.res.stringResource
 import com.lostf1sh.pixelplayeross.R
 import com.lostf1sh.pixelplayeross.presentation.components.SmartImage
 import com.lostf1sh.pixelplayeross.presentation.components.SwipeToQueueBox
+import com.lostf1sh.pixelplayeross.utils.isLegacyAndroid
 
 private fun lerpFloat(start: Float, stop: Float, fraction: Float): Float {
     return start + (stop - start) * fraction
@@ -334,8 +335,9 @@ fun EnhancedSongListItem(
                             targetSize = Size(albumArtTargetSizePx, albumArtTargetSizePx),
                             // List rows are recycled while flinging; per-row crossfades and
                             // software bitmaps are a major source of frame drops on weak devices.
-                            crossfadeDurationMillis = 0,
-                            allowHardware = true,
+                            // Android 11+ keeps SmartImage's defaults (300 ms crossfade, software).
+                            crossfadeDurationMillis = if (isLegacyAndroid) 0 else 300,
+                            allowHardware = isLegacyAndroid,
                             modifier = Modifier.fillMaxSize()
                         )
                         

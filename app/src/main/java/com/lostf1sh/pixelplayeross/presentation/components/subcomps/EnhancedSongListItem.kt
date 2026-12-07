@@ -1,9 +1,10 @@
 package com.lostf1sh.pixelplayeross.presentation.components.subcomps
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -32,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -66,6 +68,12 @@ import com.lostf1sh.pixelplayeross.R
 import com.lostf1sh.pixelplayeross.presentation.components.SmartImage
 import com.lostf1sh.pixelplayeross.presentation.components.SwipeToQueueBox
 import com.lostf1sh.pixelplayeross.utils.isLegacyAndroid
+
+@Immutable
+private data class EnhancedSongAnimationTarget(
+    val isHighlighted: Boolean = false,
+    val isSelected: Boolean = false
+)
 
 private fun lerpFloat(start: Float, stop: Float, fraction: Float): Float {
     return start + (stop - start) * fraction
@@ -137,27 +145,37 @@ fun EnhancedSongListItem(
 ) {
     val albumArtTargetSizePx = with(LocalDensity.current) { albumArtSize.roundToPx() }
     val isHighlighted = isCurrentSong && !isLoading
-    // Per-property animations keep their state when the row stops being the current song or
-    // leaves selection mode, so entering and exiting both animate instead of snapping. They
-    // hold a plain float at rest, which is cheap enough not to affect scrolling.
-    val highlightProgress by animateFloatAsState(
-        targetValue = if (isHighlighted) 1f else 0f,
-        animationSpec = tween(durationMillis = 400),
-        label = "highlightProgress"
-    )
-    val selectionVisualProgress by animateFloatAsState(
-        targetValue = if (isSelected) 1f else 0f,
-        animationSpec = tween(durationMillis = 250),
-        label = "selectionVisualProgress"
-    )
-    val selectionScaleProgress by animateFloatAsState(
-        targetValue = if (isSelected) 1f else 0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
+    val transition = updateTransition(
+        targetState = EnhancedSongAnimationTarget(
+            isHighlighted = isHighlighted,
+            isSelected = isSelected
         ),
-        label = "selectionScaleProgress"
+        label = "EnhancedSongListItemTransition"
     )
+
+    val highlightProgress by transition.animateFloat(
+        transitionSpec = { tween(durationMillis = 400) },
+        label = "highlightProgress"
+    ) { state ->
+        if (state.isHighlighted) 1f else 0f
+    }
+    val selectionVisualProgress by transition.animateFloat(
+        transitionSpec = { tween(durationMillis = 250) },
+        label = "selectionVisualProgress"
+    ) { state ->
+        if (state.isSelected) 1f else 0f
+    }
+    val selectionScaleProgress by transition.animateFloat(
+        transitionSpec = {
+            spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessLow
+            )
+        },
+        label = "selectionScaleProgress"
+    ) { state ->
+        if (state.isSelected) 1f else 0f
+    }
 
     val animatedCornerRadius = lerpDp(24.dp, 50.dp, highlightProgress)
     val animatedAlbumCornerRadius = lerpDp(10.dp, 50.dp, highlightProgress)
@@ -333,9 +351,8 @@ fun EnhancedSongListItem(
                             contentDescription = null,
                             shape = albumShape,
                             targetSize = Size(albumArtTargetSizePx, albumArtTargetSizePx),
-                            // List rows are recycled while flinging; per-row crossfades and
-                            // software bitmaps are a major source of frame drops on weak devices.
-                            // Android 11+ keeps SmartImage's defaults (300 ms crossfade, software).
+                            // Android 10 and older: no per-row crossfade, hardware bitmaps.
+                            // Android 11+ keeps SmartImage's defaults, as on main.
                             crossfadeDurationMillis = if (isLegacyAndroid) 0 else 300,
                             allowHardware = isLegacyAndroid,
                             modifier = Modifier.fillMaxSize()

@@ -1357,6 +1357,10 @@ class MusicService : MediaSessionService() {
      * saved queue when the service was cold-started, then plays unless something already is.
      */
     private fun handleBluetoothAutoPlay() {
+        // Media3 only manages the notification of sessions the service knows about, and it
+        // normally learns about them when a controller (the app UI) connects. With the app
+        // closed nobody connects, so register the session ourselves or no media card shows.
+        mediaSession?.let { session -> runCatching { addSession(session) } }
         bluetoothAutoPlayJob?.cancel()
         bluetoothAutoPlayJob = serviceScope.launch {
             val self = coroutineContext[Job]

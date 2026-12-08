@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.net.Uri
 import com.lostf1sh.pixelplayeross.presentation.utils.rememberIsCompactHeight
+import com.lostf1sh.pixelplayeross.utils.isLargeScreen
 import com.lostf1sh.pixelplayeross.data.model.Lyrics
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -343,7 +344,8 @@ fun FullPlayerContent(
         LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val windowSizeClass = currentWindowAdaptiveInfo().windowSizeClass
     val isMediumOrExpandedWidth =
-        windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
+        windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND) &&
+            LocalConfiguration.current.isLargeScreen()
     val isCompactHeight = rememberIsCompactHeight()
     val screenWidthDp = LocalConfiguration.current.screenWidthDp.dp
     val canFitTwoPanes = screenWidthDp >= 660.dp

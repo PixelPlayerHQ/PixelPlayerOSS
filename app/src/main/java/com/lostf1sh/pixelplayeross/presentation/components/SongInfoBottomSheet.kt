@@ -63,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -394,16 +395,33 @@ fun SongInfoBottomSheet(
                                 )
                             }
                             val isEditable = remember(song) { songInfoViewModel.isSongEditable(song) }
+                            val isSdCardBlocked = remember(song) { songInfoViewModel.isSdCardWriteBlocked(song) }
                             if (isEditable) {
                                 FilledTonalIconButton(
                                     modifier = Modifier
                                         .fillMaxHeight()
-                                        .padding(vertical = 6.dp),
+                                        .padding(vertical = 6.dp)
+                                        .alpha(if (isSdCardBlocked) 0.38f else 1f),
                                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                                         containerColor = MaterialTheme.colorScheme.surfaceBright,
                                         contentColor = MaterialTheme.colorScheme.onSurface
                                     ),
-                                    onClick = { showEditSheet = true },
+                                    onClick = {
+                                        if (isSdCardBlocked) {
+                                            val message = if (java.util.Locale.getDefault().language == "ru") {
+                                                "Не удалось сохранить теги: на Android ${android.os.Build.VERSION.RELEASE} " +
+                                                    "нельзя записывать в файлы на SD-карте. " +
+                                                    "Скопируйте трек во внутреннюю память."
+                                            } else {
+                                                "Cannot edit tags: Android ${android.os.Build.VERSION.RELEASE} " +
+                                                    "does not allow writing to files on an SD card. " +
+                                                    "Copy the song to internal storage."
+                                            }
+                                            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                                        } else {
+                                            showEditSheet = true
+                                        }
+                                    },
                                 ) {
                                     Icon(
                                         modifier = Modifier.padding(horizontal = 8.dp),

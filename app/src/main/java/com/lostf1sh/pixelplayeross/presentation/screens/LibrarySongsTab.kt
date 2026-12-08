@@ -106,13 +106,11 @@ fun LibrarySongsTab(
             )
         }
     }
-    val playbackSummary by remember(playerViewModel) {
+    val currentSongId by remember(playerViewModel) {
         playerViewModel.stablePlayerState
-            .map { state -> state.currentSong?.id to state.isPlaying }
+            .map { it.currentSong?.id }
             .distinctUntilChanged()
-    }.collectAsStateWithLifecycle(initialValue = null to false)
-    val currentSongId = playbackSummary.first
-    val isCurrentSongPlaying = playbackSummary.second
+    }.collectAsStateWithLifecycle(initialValue = null)
 
     
     val currentSongListIndex = remember(songs.itemSnapshotList, currentSongId) {
@@ -335,13 +333,6 @@ fun LibrarySongsTab(
                                         isSelectionMode = isSelectionMode,
                                         selectionIndex = if (isSelectionMode) getSelectionIndex(song.id) else null,
                                         customShape = itemShape,
-                                        hoistedPlaybackUiState = remember(song.id, currentSongId, isCurrentSongPlaying) {
-                                            val isCurrent = currentSongId == song.id
-                                            LibrarySongPlaybackUiState(
-                                                isCurrentSong = isCurrent,
-                                                isPlaying = isCurrent && isCurrentSongPlaying
-                                            )
-                                        },
                                         onLongPress = rememberedOnLongPress,
                                         onMoreOptionsClick = rememberedOnMoreOptionsClick,
                                         onClick = rememberedOnClick

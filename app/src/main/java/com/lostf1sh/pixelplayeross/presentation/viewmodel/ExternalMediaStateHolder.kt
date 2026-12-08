@@ -3,6 +3,7 @@ package com.lostf1sh.pixelplayeross.presentation.viewmodel
 import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import com.lostf1sh.pixelplayeross.data.media.AudioMetadataReader
@@ -52,6 +53,9 @@ class ExternalMediaStateHolder @Inject constructor(
         reference: ExternalSongLoadResult,
         originalUri: Uri
     ): List<Song> = withContext(Dispatchers.IO) {
+        // RELATIVE_PATH and BUCKET_ID are MediaStore columns from Android 10, so there is no
+        // way to list the sibling files of a folder on older versions.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@withContext emptyList()
         val relativePath = reference.relativePath
         val bucketId = reference.bucketId
         if (relativePath.isNullOrEmpty() && bucketId == null) {
@@ -156,20 +160,23 @@ class ExternalMediaStateHolder @Inject constructor(
         var storeDataPath: String? = null
         var storeMediaId: Long? = null
 
-        val projection = arrayOf(
-            MediaStore.Audio.Media._ID,
-            OpenableColumns.DISPLAY_NAME,
-            MediaStore.Audio.Media.RELATIVE_PATH,
-            MediaStore.Audio.Media.BUCKET_ID,
-            MediaStore.Audio.Media.DURATION,
-            MediaStore.Audio.Media.TITLE,
-            MediaStore.Audio.Media.ARTIST,
-            MediaStore.Audio.Media.ALBUM,
-            MediaStore.Audio.Media.TRACK,
-            MediaStore.Audio.Media.YEAR,
-            MediaStore.Audio.Media.DATE_ADDED,
-            MediaStore.Audio.Media.DATA
-        )
+        val projection = buildList {
+            add(MediaStore.Audio.Media._ID)
+            add(OpenableColumns.DISPLAY_NAME)
+            // RELATIVE_PATH and BUCKET_ID are MediaStore columns from Android 10.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                add(MediaStore.Audio.Media.RELATIVE_PATH)
+                add(MediaStore.Audio.Media.BUCKET_ID)
+            }
+            add(MediaStore.Audio.Media.DURATION)
+            add(MediaStore.Audio.Media.TITLE)
+            add(MediaStore.Audio.Media.ARTIST)
+            add(MediaStore.Audio.Media.ALBUM)
+            add(MediaStore.Audio.Media.TRACK)
+            add(MediaStore.Audio.Media.YEAR)
+            add(MediaStore.Audio.Media.DATE_ADDED)
+            add(MediaStore.Audio.Media.DATA)
+        }.toTypedArray()
 
         try {
             resolver.query(uri, projection, null, null, null)?.use { cursor ->

@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
 import android.net.Uri
+import com.lostf1sh.pixelplayeross.presentation.utils.rememberIsCompactHeight
+import com.lostf1sh.pixelplayeross.utils.isLargeScreen
 import com.lostf1sh.pixelplayeross.data.model.Lyrics
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -342,9 +344,9 @@ fun FullPlayerContent(
         LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val windowSizeClass = currentWindowAdaptiveInfo().windowSizeClass
     val isMediumOrExpandedWidth =
-        windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
-    val isCompactHeight =
-        !windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
+        windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND) &&
+            LocalConfiguration.current.isLargeScreen()
+    val isCompactHeight = rememberIsCompactHeight()
     val screenWidthDp = LocalConfiguration.current.screenWidthDp.dp
     val canFitTwoPanes = screenWidthDp >= 660.dp
 
@@ -1448,30 +1450,39 @@ private fun FullPlayerPortraitContent(
     playerProgressSection: @Composable () -> Unit,
     controlsSection: @Composable () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(paddingValues)
-            .padding(
-                horizontal = 24.dp,
-                vertical = 0.dp
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceAround
-    ) {
-        albumCoverSection(Modifier)
-
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        // On short screens (about 640dp tall, e.g. older 5" phones) the square cover plus the
+        // fixed controls block do not fit, and the controls/toggle row get pushed off screen.
+        // There the cover takes only the space the other sections leave free. Taller screens
+        // keep the original layout.
+        val isShortScreen = maxHeight < 700.dp
         Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .padding(
+                    horizontal = 24.dp,
+                    vertical = 0.dp
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceAround
         ) {
-            Box(Modifier.align(Alignment.Start)) {
-                songMetadataSection()
-            }
-            playerProgressSection()
-        }
+            albumCoverSection(
+                if (isShortScreen) Modifier.weight(1f, fill = false) else Modifier
+            )
 
-        controlsSection()
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Box(Modifier.align(Alignment.Start)) {
+                    songMetadataSection()
+                }
+                playerProgressSection()
+            }
+
+            controlsSection()
+        }
     }
 }
 

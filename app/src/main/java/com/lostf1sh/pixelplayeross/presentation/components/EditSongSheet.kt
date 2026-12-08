@@ -42,7 +42,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
+import android.os.Build
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.rounded.Delete
@@ -1260,21 +1262,50 @@ private fun imageBitmapToJpeg(imageBitmap: ImageBitmap): ByteArray? {
 
 private fun decodeBitmapFromUri(context: Context, uri: Uri): Bitmap? {
     return try {
-        val source = ImageDecoder.createSource(context.contentResolver, uri)
-        ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-            val maxDimension = 2048
-            val width = info.size.width
-            val height = info.size.height
-            val largerSide = maxOf(width, height)
-            if (largerSide > maxDimension) {
-                val scale = largerSide.toFloat() / maxDimension
-                decoder.setTargetSize(
-                    (width / scale).roundToInt(),
-                    (height / scale).roundToInt()
-                )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val source = ImageDecoder.createSource(context.contentResolver, uri)
+            ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                val maxDimension = 2048
+                val width = info.size.width
+                val height = info.size.height
+                val largerSide = maxOf(width, height)
+                if (largerSide > maxDimension) {
+                    val scale = largerSide.toFloat() / maxDimension
+                    decoder.setTargetSize(
+                        (width / scale).roundToInt(),
+                        (height / scale).roundToInt()
+                    )
+                }
+                decoder.isMutableRequired = false
             }
-            decoder.isMutableRequired = false
+        } else {
+            // Oreo has no ImageDecoder, so read the dimensions first and subsample large
+            // artwork instead of decoding a full-resolution bitmap into memory.
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                BitmapFactory.decodeStream(input, null, bounds)
+            }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                null
+            } else {
+                val maxDimension = 2048
+                val largerSide = maxOf(bounds.outWidth, bounds.outHeight)
+                var sampleSize = 1
+                while (largerSide / sampleSize > maxDimension) {
+                    sampleSize *= 2
+                }
+                val decodeOptions = BitmapFactory.Options().apply {
+                    inSampleSize = sampleSize
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                }
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    BitmapFactory.decodeStream(input, null, decodeOptions)
+                }
+            }
         }
+    } catch (error: OutOfMemoryError) {
+        Timber.e(error, "Ran out of memory decoding bitmap from $uri")
+        null
     } catch (error: Exception) {
         Timber.e(error, "Failed to decode bitmap from $uri")
         null

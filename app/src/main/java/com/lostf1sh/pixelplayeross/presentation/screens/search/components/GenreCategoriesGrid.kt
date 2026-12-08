@@ -62,6 +62,7 @@ import com.lostf1sh.pixelplayeross.presentation.utils.GenreIconProvider
 import com.lostf1sh.pixelplayeross.presentation.viewmodel.PlayerViewModel
 import com.lostf1sh.pixelplayeross.ui.theme.LocalPixelPlayerDarkTheme
 import com.lostf1sh.pixelplayeross.utils.formatSongCount
+import com.lostf1sh.pixelplayeross.utils.isLargeScreen
 import androidx.compose.ui.res.stringResource
 import com.lostf1sh.pixelplayeross.R
 import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
@@ -111,8 +112,11 @@ fun GenreCategoriesGrid(
     val isGridView by playerViewModel.isGenreGridView.collectAsStateWithLifecycle()
     val navBarCompactMode by playerViewModel.navBarCompactMode.collectAsStateWithLifecycle()
     val windowSizeClass = currentWindowAdaptiveInfo().windowSizeClass
-    val isMediumWidth = windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
-    val isExpandedWidth = windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
+    val isLargeScreen = androidx.compose.ui.platform.LocalConfiguration.current.isLargeScreen()
+    val isMediumWidth = isLargeScreen &&
+        windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
+    val isExpandedWidth = isLargeScreen &&
+        windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
     val genreColumns = when {
         isGridView && isExpandedWidth -> 4
         isGridView && isMediumWidth -> 3

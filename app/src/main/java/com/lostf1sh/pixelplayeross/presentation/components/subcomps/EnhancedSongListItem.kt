@@ -67,6 +67,7 @@ import androidx.compose.ui.res.stringResource
 import com.lostf1sh.pixelplayeross.R
 import com.lostf1sh.pixelplayeross.presentation.components.SmartImage
 import com.lostf1sh.pixelplayeross.presentation.components.SwipeToQueueBox
+import com.lostf1sh.pixelplayeross.utils.isLegacyAndroid
 
 @Immutable
 private data class EnhancedSongAnimationTarget(
@@ -350,6 +351,10 @@ fun EnhancedSongListItem(
                             contentDescription = null,
                             shape = albumShape,
                             targetSize = Size(albumArtTargetSizePx, albumArtTargetSizePx),
+                            // Android 10 and older: no per-row crossfade, hardware bitmaps.
+                            // Android 11+ keeps SmartImage's defaults, as on main.
+                            crossfadeDurationMillis = if (isLegacyAndroid) 0 else 300,
+                            allowHardware = isLegacyAndroid,
                             modifier = Modifier.fillMaxSize()
                         )
                         

@@ -1,5 +1,6 @@
 package com.lostf1sh.pixelplayeross.presentation.screens
 
+import com.lostf1sh.pixelplayeross.presentation.utils.rememberUseNavigationRail
 import com.lostf1sh.pixelplayeross.presentation.components.SwipeToQueueBox
 import com.lostf1sh.pixelplayeross.presentation.components.rememberSwipeToQueue
 import android.widget.Toast
@@ -139,8 +140,6 @@ import com.lostf1sh.pixelplayeross.presentation.components.SmartImage
 import com.lostf1sh.pixelplayeross.presentation.components.SongInfoBottomSheet
 import com.lostf1sh.pixelplayeross.presentation.components.subcomps.TightWrapText
 import com.lostf1sh.pixelplayeross.presentation.components.resolveNavBarOccupiedHeight
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
-import androidx.window.core.layout.WindowSizeClass
 import com.lostf1sh.pixelplayeross.presentation.navigation.Screen
 import com.lostf1sh.pixelplayeross.presentation.selection.DetailSongSelection
 import com.lostf1sh.pixelplayeross.presentation.viewmodel.PlayerViewModel
@@ -268,8 +267,7 @@ fun PlaylistDetailScreen(
     val listBottomPadding = MiniPlayerHeight + systemNavBarInset + 16.dp
     val selectionBottomPadding = if (hasCurrentSong) listBottomPadding else systemNavBarInset + 16.dp
     val navBarCompactMode by playerViewModel.navBarCompactMode.collectAsStateWithLifecycle()
-    val useNavigationRail = currentWindowAdaptiveInfo().windowSizeClass
-        .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
+    val useNavigationRail = rememberUseNavigationRail()
     val bottomBarHeightDp = resolveNavBarOccupiedHeight(systemNavBarInset, navBarCompactMode, useNavigationRail)
     var showPlaylistBottomSheet by remember { mutableStateOf(false) }
     // The initial position identifies an occurrence, even when the same song appears twice.

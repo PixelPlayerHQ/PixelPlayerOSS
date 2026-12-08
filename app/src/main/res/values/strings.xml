@@ -189,6 +189,7 @@
     <string name="metadata_updated_successfully">Metadata updated successfully</string>
     <string name="metadata_edit_write_interrupted">Save interrupted. A full copy was kept and the song will be restored later.</string>
     <string name="metadata_edit_write_still_pending">Not saved: the song must be restored first. Allow access, free up space, then retry.</string>
+    <string name="metadata_edit_write_consent_required">This song belongs to another app. Allow access to save your changes.</string>
     <string name="metadata_restore_permission_prompt">Allow access to restore songs an interrupted save left incomplete.</string>
     <string name="metadata_restore_done">Restored the songs an interrupted save left incomplete</string>
     <string name="metadata_restore_incomplete">Some songs could not be restored yet. The app will try again later.</string>

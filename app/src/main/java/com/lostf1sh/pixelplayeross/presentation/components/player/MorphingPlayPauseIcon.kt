@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.res.stringResource
@@ -22,6 +23,7 @@ import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.toPath
 import com.lostf1sh.pixelplayeross.R
+import com.lostf1sh.pixelplayeross.utils.isLegacyAndroid
 
 private val ICON_CORNER = CornerRounding(radius = 0.07f)
 private val SEAM_CORNER = CornerRounding.Unrounded
@@ -73,6 +75,7 @@ fun MorphingPlayPauseIcon(
     val leftPath = remember { leftAndroidPath.asComposePath() }
     val rightPath = remember { rightAndroidPath.asComposePath() }
     val glyphPath = remember { androidx.compose.ui.graphics.Path() }
+    val legacyScaleMatrix = remember { android.graphics.Matrix() }
     val contentDesc = if (isPlaying) {
         stringResource(R.string.cd_pause)
     } else {
@@ -90,8 +93,18 @@ fun MorphingPlayPauseIcon(
         glyphPath.reset()
         glyphPath.addPath(leftPath)
         glyphPath.addPath(rightPath)
-        scale(this.size.minDimension, pivot = Offset.Zero) {
+        val side = this.size.minDimension
+        if (isLegacyAndroid) {
+            // Android 10 and older rasterize the unit-sized path first and then upscale it by the
+            // canvas scale, which smears the glyph into a blur. Scaling the geometry itself makes
+            // the path get rasterized at its real size.
+            legacyScaleMatrix.setScale(side, side)
+            glyphPath.asAndroidPath().transform(legacyScaleMatrix)
             drawPath(glyphPath, tint)
+        } else {
+            scale(side, pivot = Offset.Zero) {
+                drawPath(glyphPath, tint)
+            }
         }
     }
 }

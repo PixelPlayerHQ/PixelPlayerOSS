@@ -63,6 +63,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import com.lostf1sh.pixelplayeross.presentation.utils.rememberIsCompactHeight
+import com.lostf1sh.pixelplayeross.utils.isLargeScreen
 import com.lostf1sh.pixelplayeross.data.model.Song
 import com.lostf1sh.pixelplayeross.data.preferences.sanitizeNavBarCornerRadius
 import com.lostf1sh.pixelplayeross.presentation.components.scoped.PlayerAlbumNavigationEffect
@@ -155,6 +157,9 @@ fun UnifiedPlayerSheetV2(
                     writePermissionLauncher.launch(
                         androidx.activity.result.IntentSenderRequest.Builder(intentSender).build()
                     )
+                    // The request lives in a state flow so it survives the sheet not collecting;
+                    // clear it now that the dialog is actually on screen.
+                    playerViewModel.onWritePermissionRequestShown(intentSender)
                 }
             }
             launch {
@@ -411,9 +416,9 @@ fun UnifiedPlayerSheetV2(
 
     val windowSizeClass = currentWindowAdaptiveInfo().windowSizeClass
     val isMediumOrExpandedWidth =
-        windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
-    val isCompactHeight =
-        !windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
+        windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND) &&
+            LocalConfiguration.current.isLargeScreen()
+    val isCompactHeight = rememberIsCompactHeight()
     val screenWidthDp = LocalConfiguration.current.screenWidthDp.dp
     val canFitTwoPanes = screenWidthDp >= 660.dp
     val isFoldableTwoPane = isMediumOrExpandedWidth && !isCompactHeight && canFitTwoPanes

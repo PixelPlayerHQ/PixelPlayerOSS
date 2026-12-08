@@ -1,6 +1,7 @@
 package com.lostf1sh.pixelplayeross.utils
 
 import android.content.Context
+import android.os.Build
 import android.os.Environment
 import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
@@ -75,7 +76,13 @@ object StorageUtils {
      */
     private fun getVolumePath(volume: StorageVolume): File? {
         return try {
-            volume.directory
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                volume.directory
+            } else {
+                val getPath = volume.javaClass.getMethod("getPath")
+                val path = getPath.invoke(volume) as? String
+                path?.let { File(it) }
+            }
         } catch (e: Exception) {
             try {
                 val getPath = volume.javaClass.getMethod("getPath")

@@ -106,6 +106,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -234,7 +235,22 @@ private data class PendingMetadataEdit(
     val replayGainTrackGainDb: String?,
     val replayGainAlbumGainDb: String?,
     val coverArtUpdate: CoverArtUpdate?,
-    val customMetadataChanges: CustomMetadataChanges
+    val customMetadataChanges: CustomMetadataChanges,
+    /** Whether the Android 10 consent dialog was already shown for this edit, so it is not repeated. */
+    val recoveryAttempted: Boolean = false
+)
+
+/**
+ * Where a batch stopped to ask for Android 10 consent. Android 10 grants access one song at a
+ * time through the failed write, so a batch may ask once per song and then resumes from here.
+ */
+private data class BatchConsentProgress(
+    /** Songs whose consent dialog was already shown; a second refusal for one is a real failure. */
+    val consentedSongIds: Set<String> = emptySet(),
+    /** Songs already finished (edited or failed), skipped when the batch resumes. */
+    val doneSongIds: Set<String> = emptySet(),
+    val successCount: Int = 0,
+    val failureCount: Int = 0
 )
 
 private data class PendingBatchMetadataEdit(
@@ -251,7 +267,8 @@ private data class PendingBatchMetadataEdit(
     val replayGainTrackGainDb: String?,
     val replayGainAlbumGainDb: String?,
     val coverArtUpdate: CoverArtUpdate?,
-    val onSelectionFinished: () -> Unit
+    val onSelectionFinished: () -> Unit,
+    val progress: BatchConsentProgress = BatchConsentProgress()
 )
 
 private data class PendingLyricsSave(
@@ -580,11 +597,19 @@ class PlayerViewModel @Inject constructor(
     )
     val toastEvents = _toastEvents.asSharedFlow()
 
-    private val _writePermissionRequest = MutableSharedFlow<android.content.IntentSender>(
-        extraBufferCapacity = 1,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST
-    )
-    val writePermissionRequest: SharedFlow<android.content.IntentSender> = _writePermissionRequest.asSharedFlow()
+    /**
+     * A MediaStore write-consent request that stays pending until the UI reports it launched the
+     * dialog. A plain event flow would drop the request whenever the player sheet is not
+     * collecting, leaving the edit silently unfinished.
+     */
+    private val _writePermissionRequest = MutableStateFlow<android.content.IntentSender?>(null)
+    val writePermissionRequest: Flow<android.content.IntentSender> = _writePermissionRequest.filterNotNull()
+
+    /** Called from the UI once the consent dialog for [intentSender] has been launched. */
+    fun onWritePermissionRequestShown(intentSender: android.content.IntentSender) {
+        // Only clear the request we just showed; a newer one may already have replaced it.
+        _writePermissionRequest.update { current -> if (current === intentSender) null else current }
+    }
 
     private val _deletePermissionRequest = MutableSharedFlow<android.content.IntentSender>(
         extraBufferCapacity = 1,
@@ -594,6 +619,9 @@ class PlayerViewModel @Inject constructor(
 
     private var pendingMetadataEdit: PendingMetadataEdit? = null
     private var pendingBatchMetadataEdit: PendingBatchMetadataEdit? = null
+    private var pendingBatchGenreEdit: Pair<List<Song>, String>? = null
+    /** Android 10 consent progress for [pendingBatchGenreEdit]. */
+    private var pendingBatchGenreProgress = BatchConsentProgress()
     private var pendingLyricsSave: PendingLyricsSave? = null
     /** A write request for songs left cut off by an interrupted save is waiting for its result. */
     private var pendingInterruptedSaveRestore = false
@@ -4467,45 +4495,45 @@ class PlayerViewModel @Inject constructor(
         onSelectionFinished: () -> Unit = multiSelectionStateHolder::clearSelection
     ) {
         viewModelScope.launch {
-            val localSongsNeedingPermission = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-                songs.mapNotNull { song ->
+            // MediaStore write requests only exist on Android 11+. Older versions write the
+            // tag bytes directly (which needs WRITE_EXTERNAL_STORAGE, requested at startup).
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                val localSongsNeedingPermission = songs.mapNotNull { song ->
                     song.id.toLongOrNull()?.takeIf { it > 0 }?.let { song to it }
                 }
-            } else {
-                emptyList()
-            }
 
-            if (localSongsNeedingPermission.isNotEmpty()) {
-                val uris = localSongsNeedingPermission.mapNotNull { (_, songId) ->
-                    android.provider.MediaStore.Audio.Media.getContentUri(
-                        android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY,
-                        songId
-                    )
-                }
+                if (localSongsNeedingPermission.isNotEmpty()) {
+                    // Resolve each song's own volume: an SD-card song needs its request on that
+                    // volume, and a grant on the primary one would not cover the later write.
+                    val uris = localSongsNeedingPermission.mapNotNull { (_, songId) ->
+                        com.lostf1sh.pixelplayeross.utils.MediaStorePermissionHelper
+                            .getMediaStoreUri(context, songId)
+                    }
 
-                if (uris.isNotEmpty()) {
-                    val intentSender = com.lostf1sh.pixelplayeross.utils.MediaStorePermissionHelper
-                        .createWriteRequestIntentSender(context, uris)
+                    if (uris.isNotEmpty()) {
+                        val intentSender = com.lostf1sh.pixelplayeross.utils.MediaStorePermissionHelper
+                            .createWriteRequestIntentSender(context, uris)
 
-                    if (intentSender != null) {
-                        pendingBatchMetadataEdit = PendingBatchMetadataEdit(
-                            songs = songs,
-                            title = title,
-                            artist = artist,
-                            album = album,
-                            albumArtist = albumArtist,
-                            composer = composer,
-                            genre = genre,
-                            lyrics = lyrics,
-                            trackNumber = trackNumber,
-                            discNumber = discNumber,
-                            replayGainTrackGainDb = replayGainTrackGainDb,
-                            replayGainAlbumGainDb = replayGainAlbumGainDb,
-                            coverArtUpdate = coverArtUpdate,
-                            onSelectionFinished = onSelectionFinished
-                        )
-                        _writePermissionRequest.emit(intentSender)
-                        return@launch
+                        if (intentSender != null) {
+                            pendingBatchMetadataEdit = PendingBatchMetadataEdit(
+                                songs = songs,
+                                title = title,
+                                artist = artist,
+                                album = album,
+                                albumArtist = albumArtist,
+                                composer = composer,
+                                genre = genre,
+                                lyrics = lyrics,
+                                trackNumber = trackNumber,
+                                discNumber = discNumber,
+                                replayGainTrackGainDb = replayGainTrackGainDb,
+                                replayGainAlbumGainDb = replayGainAlbumGainDb,
+                                coverArtUpdate = coverArtUpdate,
+                                onSelectionFinished = onSelectionFinished
+                            )
+                            _writePermissionRequest.emit(intentSender)
+                            return@launch
+                        }
                     }
                 }
             }
@@ -4532,14 +4560,17 @@ class PlayerViewModel @Inject constructor(
         replayGainTrackGainDb: String?,
         replayGainAlbumGainDb: String?,
         coverArtUpdate: CoverArtUpdate?,
-        onSelectionFinished: () -> Unit
+        onSelectionFinished: () -> Unit,
+        /** Songs already handled before an Android 10 consent dialog interrupted the batch. */
+        progress: BatchConsentProgress = BatchConsentProgress()
     ) {
-        var successCount = 0
-        var failureCount = 0
-        val previousAlbumArts = mutableSetOf<String?>()
+        var successCount = progress.successCount
+        var failureCount = progress.failureCount
+        val doneSongIds = progress.doneSongIds.toMutableSet()
+        val previousAlbumArts = songs.mapTo(mutableSetOf<String?>()) { it.albumArtUriString }
 
-        songs.forEach { song ->
-            previousAlbumArts.add(song.albumArtUriString)
+        for (song in songs) {
+            if (song.id in doneSongIds) continue
 
             val result = metadataEditStateHolder.saveMetadata(
                 song = song,
@@ -4559,6 +4590,7 @@ class PlayerViewModel @Inject constructor(
 
             if (result.success && result.updatedSong != null) {
                 successCount++
+                doneSongIds.add(song.id)
                 val updatedSong = result.updatedSong
                 val refreshedAlbumArtUri = result.updatedAlbumArtUri
 
@@ -4599,7 +4631,38 @@ class PlayerViewModel @Inject constructor(
                     _selectedSongForInfo.value = updatedSong
                 }
             } else {
+                val consentIntentSender = result.recoveryIntentSender
+                if (consentIntentSender != null && song.id !in progress.consentedSongIds) {
+                    // Android 10 only offers the consent dialog through the failed write, and only
+                    // for this one song. Keep the batch, ask, and carry on from this song once the
+                    // user answers; the next song that needs consent asks again.
+                    pendingBatchMetadataEdit = PendingBatchMetadataEdit(
+                        songs = songs,
+                        title = title,
+                        artist = artist,
+                        album = album,
+                        albumArtist = albumArtist,
+                        composer = composer,
+                        genre = genre,
+                        lyrics = lyrics,
+                        trackNumber = trackNumber,
+                        discNumber = discNumber,
+                        replayGainTrackGainDb = replayGainTrackGainDb,
+                        replayGainAlbumGainDb = replayGainAlbumGainDb,
+                        coverArtUpdate = coverArtUpdate,
+                        onSelectionFinished = onSelectionFinished,
+                        progress = BatchConsentProgress(
+                            consentedSongIds = progress.consentedSongIds + song.id,
+                            doneSongIds = doneSongIds.toSet(),
+                            successCount = successCount,
+                            failureCount = failureCount
+                        )
+                    )
+                    _writePermissionRequest.emit(consentIntentSender)
+                    return
+                }
                 failureCount++
+                doneSongIds.add(song.id)
             }
         }
 
@@ -4721,7 +4784,8 @@ class PlayerViewModel @Inject constructor(
                     batchMetadata.replayGainTrackGainDb,
                     batchMetadata.replayGainAlbumGainDb,
                     batchMetadata.coverArtUpdate,
-                    batchMetadata.onSelectionFinished
+                    batchMetadata.onSelectionFinished,
+                    progress = batchMetadata.progress
                 )
             }
             return
@@ -4729,14 +4793,22 @@ class PlayerViewModel @Inject constructor(
 
         val batchGenre = pendingBatchGenreEdit
         if (batchGenre != null) {
+            val progress = pendingBatchGenreProgress
             pendingBatchGenreEdit = null
+            pendingBatchGenreProgress = BatchConsentProgress()
             if (!granted) {
                 viewModelScope.launch {
                     _toastEvents.emit(context.getString(R.string.player_permission_denied_edit_files))
                 }
                 return
             }
-            viewModelScope.launch { performBatchEditGenre(batchGenre.first, batchGenre.second) }
+            viewModelScope.launch {
+                performBatchEditGenre(
+                    batchGenre.first,
+                    batchGenre.second,
+                    progress = progress
+                )
+            }
             return
         }
 
@@ -4771,7 +4843,7 @@ class PlayerViewModel @Inject constructor(
                 pending.albumArtist, pending.composer, pending.genre, pending.lyrics,
                 pending.trackNumber, pending.discNumber,
                 pending.replayGainTrackGainDb, pending.replayGainAlbumGainDb, pending.coverArtUpdate,
-                pending.customMetadataChanges
+                pending.customMetadataChanges, recoveryAttempted = pending.recoveryAttempted
             )
         }
     }
@@ -4782,6 +4854,9 @@ class PlayerViewModel @Inject constructor(
      * and restores them once it is granted. Each song is asked about once per ViewModel.
      */
     private suspend fun offerToRestoreInterruptedSaves() {
+        // MediaStore.createWriteRequest is Android 11+. Android 10 consent is requested per
+        // edit instead (RecoverableSecurityException), and Oreo/Pie can write the file directly.
+        // The helper returns null below Android 11, so nothing is offered there.
         metadataEditStateHolder.songsAwaitingWriteAccess.collectLatest { uris ->
             if (uris.all { it.toString() in askedInterruptedSaveRestoreUris }) return@collectLatest
             // A request emitted while the player sheet is not collecting would be dropped.
@@ -4880,6 +4955,8 @@ class PlayerViewModel @Inject constructor(
         newReplayGainAlbumGainDb: String?,
         coverArtUpdate: CoverArtUpdate?,
         customMetadataChanges: CustomMetadataChanges = CustomMetadataChanges(),
+        /** The Android 10 consent dialog was already shown for this edit. */
+        recoveryAttempted: Boolean = false,
     ) {
         val previousAlbumArt = song.albumArtUriString
 
@@ -4958,6 +5035,30 @@ class PlayerViewModel @Inject constructor(
 
             _toastEvents.emit(context.getString(R.string.metadata_updated_successfully))
         } else {
+            val consentIntentSender = result.recoveryIntentSender
+            if (consentIntentSender != null && !recoveryAttempted) {
+                // Android 10 scoped storage only reveals the consent dialog through the failed
+                // write. Keep the edit, ask for access, and run it again once it is answered.
+                pendingMetadataEdit = PendingMetadataEdit(
+                    song = song,
+                    title = newTitle,
+                    artist = newArtist,
+                    album = newAlbum,
+                    albumArtist = newAlbumArtist,
+                    composer = newComposer,
+                    genre = newGenre,
+                    lyrics = newLyrics,
+                    trackNumber = newTrackNumber,
+                    discNumber = newDiscNumber,
+                    replayGainTrackGainDb = newReplayGainTrackGainDb,
+                    replayGainAlbumGainDb = newReplayGainAlbumGainDb,
+                    coverArtUpdate = coverArtUpdate,
+                    customMetadataChanges = customMetadataChanges,
+                    recoveryAttempted = true
+                )
+                _writePermissionRequest.emit(consentIntentSender)
+                return
+            }
             val errorMessage = result.getUserFriendlyErrorMessage()
             Timber.tag("PlayerViewModel").e("METADATA_EDIT_VM: Failed - ${result.error}: $errorMessage")
             _toastEvents.emit(errorMessage)
@@ -5111,8 +5212,6 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
-    private var pendingBatchGenreEdit: Pair<List<Song>, String>? = null
-
     fun batchEditGenre(songs: List<Song>, newGenre: String) {
         if (songs.isEmpty()) return
 
@@ -5128,6 +5227,7 @@ class PlayerViewModel @Inject constructor(
                         .createWriteRequestIntentSender(context, uris)
                     if (intentSender != null) {
                         pendingBatchGenreEdit = songs to newGenre
+                        pendingBatchGenreProgress = BatchConsentProgress()
                         _writePermissionRequest.emit(intentSender)
                         return@launch
                     }
@@ -5138,14 +5238,23 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
-    private suspend fun performBatchEditGenre(songs: List<Song>, newGenre: String) {
+    private suspend fun performBatchEditGenre(
+        songs: List<Song>,
+        newGenre: String,
+        /** Songs already handled before an Android 10 consent dialog interrupted the batch. */
+        progress: BatchConsentProgress = BatchConsentProgress()
+    ) {
             Timber.tag("PlayerViewModel").d("Starting batch genre update for ${songs.size} songs to '$newGenre'")
-            _toastEvents.emit(context.getString(R.string.player_updating_n_songs, songs.size))
+            if (progress.doneSongIds.isEmpty()) {
+                _toastEvents.emit(context.getString(R.string.player_updating_n_songs, songs.size))
+            }
 
-            var successCount = 0
-            var failCount = 0
+            var successCount = progress.successCount
+            var failCount = progress.failureCount
+            val doneSongIds = progress.doneSongIds.toMutableSet()
 
-            songs.forEach { song ->
+            for (song in songs) {
+                if (song.id in doneSongIds) continue
                 val sourceSong = if (song.lyrics != null) {
                     song
                 } else {
@@ -5170,6 +5279,7 @@ class PlayerViewModel @Inject constructor(
 
                 if (result.success && result.updatedSong != null) {
                     successCount++
+                    doneSongIds.add(song.id)
                     val updatedSong = result.updatedSong
 
                     libraryStateHolder.updateSong(updatedSong)
@@ -5185,7 +5295,20 @@ class PlayerViewModel @Inject constructor(
                         }
                     }
                 } else {
+                    val consentIntentSender = result.recoveryIntentSender
+                    if (consentIntentSender != null && song.id !in progress.consentedSongIds) {
+                        pendingBatchGenreEdit = songs to newGenre
+                        pendingBatchGenreProgress = BatchConsentProgress(
+                            consentedSongIds = progress.consentedSongIds + song.id,
+                            doneSongIds = doneSongIds.toSet(),
+                            successCount = successCount,
+                            failureCount = failCount
+                        )
+                        _writePermissionRequest.emit(consentIntentSender)
+                        return
+                    }
                     failCount++
+                    doneSongIds.add(song.id)
                 }
             }
 

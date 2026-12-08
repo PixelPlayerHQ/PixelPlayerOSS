@@ -248,6 +248,21 @@ class SongInfoBottomSheetViewModel @Inject constructor(
         return uri.startsWith("content://") || uri.startsWith("file://")
     }
 
+    /**
+     * True on Android 5-9 for a song on a removable SD card: those versions only allow writing
+     * there through the Storage Access Framework, so the tag editor cannot save the song.
+     */
+    fun isSdCardWriteBlocked(song: Song): Boolean = try {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q || song.path.isBlank()) {
+            false
+        } else {
+            val file = File(song.path)
+            file.exists() && !file.canWrite() && android.os.Environment.isExternalStorageRemovable(file)
+        }
+    } catch (e: Exception) {
+        false
+    }
+
     private fun getCloudProviderLabel(contentUriString: String): String? {
         val normalized = contentUriString.lowercase().trim()
         return when {

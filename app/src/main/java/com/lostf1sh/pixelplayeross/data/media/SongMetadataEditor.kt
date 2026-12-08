@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
+import android.content.IntentSender
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.media.MediaScannerConnection
@@ -29,6 +30,9 @@ import com.lostf1sh.pixelplayeross.data.preferences.UserPreferencesRepository
 import com.lostf1sh.pixelplayeross.data.worker.collectArtistNames
 import com.lostf1sh.pixelplayeross.utils.AlbumArtUtils
 import com.lostf1sh.pixelplayeross.utils.LocalArtworkUri
+import com.lostf1sh.pixelplayeross.utils.MediaStorePermissionHelper
+import com.lostf1sh.pixelplayeross.utils.isAndroid10
+import com.lostf1sh.pixelplayeross.utils.isLegacyAndroid
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -87,6 +91,12 @@ enum class MetadataEditError {
      * written back later), or an earlier such write-back for the song is still unfinished.
      */
     WRITE_INTERRUPTED,
+
+    /**
+     * Android 10 scoped storage refused the write because the song belongs to another app. The
+     * result carries the system consent dialog; the edit runs again once the user approves it.
+     */
+    WRITE_CONSENT_REQUIRED,
     UNKNOWN
 }
 
@@ -282,7 +292,6 @@ class SongMetadataEditor(
         )
     }
 
-    @RequiresApi(Build.VERSION_CODES.R)
     suspend fun editSongMetadata(
         songId: Long,
         newTitle: String,
@@ -513,8 +522,14 @@ class SongMetadataEditor(
                         !useJAudioTaggerPrimary)
                 // Without File API write access (scoped storage after MediaStore write consent),
                 // the tag writers cannot open the original path; edit a copy and stream it back
-                // through the ContentResolver instead.
-                val needsContentResolverWriteBack = fileExists && !File(finalFilePath).canWrite()
+                // through the ContentResolver instead. Android 10 always goes through the
+                // resolver for the song: it scoped shared storage before raw paths became
+                // writable after a grant, so a path write there must first fail (and ask for
+                // consent) instead of being attempted directly.
+                val needsContentResolverWriteBack = fileExists && (
+                    isAndroid10 ||
+                        !File(finalFilePath).canWrite()
+                )
                 val fileUpdateSuccess = if (!fileExists) {
                     Timber.tag(TAG).e("METADATA_EDIT: File does not exist: $finalFilePath")
                     false
@@ -589,13 +604,25 @@ class SongMetadataEditor(
                 errorMessage = context.getString(R.string.metadata_edit_write_interrupted)
             )
         } catch (e: SecurityException) {
-            Timber.e(e, "Security exception editing metadata for songId: $songId")
-            SongMetadataEditResult(
-                success = false,
-                updatedAlbumArtUri = null,
-                error = MetadataEditError.NO_WRITE_PERMISSION,
-                errorMessage = "Permission denied: ${e.localizedMessage}"
-            )
+            val consentIntentSender = writeConsentIntentSender(e)
+            if (consentIntentSender != null) {
+                Timber.tag(TAG).w(e, "METADATA_EDIT: Song $songId needs user consent before it can be written (Android 10 scoped storage)")
+                SongMetadataEditResult(
+                    success = false,
+                    updatedAlbumArtUri = null,
+                    error = MetadataEditError.WRITE_CONSENT_REQUIRED,
+                    errorMessage = context.getString(R.string.metadata_edit_write_consent_required),
+                    recoveryIntentSender = consentIntentSender
+                )
+            } else {
+                Timber.e(e, "Security exception editing metadata for songId: $songId")
+                SongMetadataEditResult(
+                    success = false,
+                    updatedAlbumArtUri = null,
+                    error = MetadataEditError.NO_WRITE_PERMISSION,
+                    errorMessage = "Permission denied: ${e.localizedMessage}"
+                )
+            }
         } catch (e: IOException) {
             Timber.e(e, "IO exception editing metadata for songId: $songId")
             SongMetadataEditResult(
@@ -663,7 +690,7 @@ class SongMetadataEditor(
                 return false
             }
             val editedBytes = tempFile.length()
-            if (originalFile.canWrite()) {
+            if (!isAndroid10 && originalFile.canWrite()) {
                 replaceFileContentSafely(tempFile, originalFile, song)
             } else if (!writeBackViaContentResolver(song, tempFile, originalFile)) {
                 return false
@@ -674,6 +701,12 @@ class SongMetadataEditor(
             true
         } catch (e: MetadataWriteInterruptedException) {
             throw e
+        } catch (e: SecurityException) {
+            // A MediaStore write on Android 10 asks for this: the caller turns it into a consent
+            // dialog and retries the edit. Other versions keep treating it as a failed pipeline.
+            if (isAndroid10) throw e
+            Timber.tag(TAG).e(e, "METADATA_EDIT: Extension-swap pipeline failed for $originalPath")
+            false
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "METADATA_EDIT: Extension-swap pipeline failed for $originalPath")
             false
@@ -693,13 +726,27 @@ class SongMetadataEditor(
             Timber.tag(TAG).e("METADATA_EDIT: Cannot write back: file is not writable and no MediaStore row of song ${song.songId} names it")
             return false
         }
+        // On Android 10 the row is the only writable way in, even when the raw path claims to be
+        // writable. Its open throws the RecoverableSecurityException that carries the consent
+        // dialog; copyIntoDestination swallows it as a failed attempt, so remember it and surface
+        // it once the write-back has given up.
+        var openFailure: Throwable? = null
+        val openThroughRow: () -> OutputStream? = {
+            try {
+                destination.row?.let(::openTruncatedViaContentResolver)
+            } catch (e: SecurityException) {
+                openFailure = e
+                throw e
+            }
+        }
         val result = writeBackEditedCopy(
             source = source,
             target = song,
             store = pendingWriteBacks,
             originalLength = original.length(),
             availableBytes = destination.availableBytes(),
-            openDestination = destination::openTruncated
+            // Android 11+ keeps the original rule: the file when it is writable, else the row.
+            openDestination = if (isAndroid10) openThroughRow else destination::openTruncated
         )
         return when (result) {
             WriteBackResult.Written -> {
@@ -707,6 +754,7 @@ class SongMetadataEditor(
                 true
             }
             WriteBackResult.NotStarted -> {
+                if (isAndroid10) openFailure?.let { throw it }
                 Timber.tag(TAG).e("METADATA_EDIT: Could not write back to ${song.path}; original left unchanged")
                 false
             }
@@ -834,19 +882,37 @@ class SongMetadataEditor(
 
     /** The audio row whose file is [path], with the same content URI an edit's write request uses. */
     private fun audioRowNamingPath(path: String): MediaStoreRow<Uri>? = try {
-        context.contentResolver.query(
-            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-            arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.VOLUME_NAME),
-            "${MediaStore.Audio.Media.DATA} = ?",
-            arrayOf(path),
-            null
-        )?.use { cursor ->
-            if (!cursor.moveToFirst()) return@use null
-            val id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID))
-            val volumeName = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.VOLUME_NAME))
-                ?.takeIf { it != MediaStore.VOLUME_EXTERNAL }
-                ?: MediaStore.VOLUME_EXTERNAL_PRIMARY
-            MediaStoreRow(id, MediaStore.Audio.Media.getContentUri(volumeName, id))
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            // Volume-qualified MediaStore URIs only exist on Android 11+.
+            context.contentResolver.query(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                arrayOf(MediaStore.Audio.Media._ID),
+                "${MediaStore.Audio.Media.DATA} = ?",
+                arrayOf(path),
+                null
+            )?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                val id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID))
+                MediaStoreRow(
+                    id,
+                    ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
+                )
+            }
+        } else {
+            context.contentResolver.query(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.VOLUME_NAME),
+                "${MediaStore.Audio.Media.DATA} = ?",
+                arrayOf(path),
+                null
+            )?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                val id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID))
+                val volumeName = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.VOLUME_NAME))
+                    ?.takeIf { it != MediaStore.VOLUME_EXTERNAL }
+                    ?: MediaStore.VOLUME_EXTERNAL_PRIMARY
+                MediaStoreRow(id, MediaStore.Audio.Media.getContentUri(volumeName, id))
+            }
         }
     } catch (e: Exception) {
         Timber.tag(TAG).w(e, "METADATA_EDIT: Could not look up the MediaStore row of $path")
@@ -871,6 +937,12 @@ class SongMetadataEditor(
             Manifest.permission.READ_EXTERNAL_STORAGE
         }
         return ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+    }
+
+    /** The system consent dialog an Android 10 scoped-storage write refused with, when there is one. */
+    private fun writeConsentIntentSender(exception: Throwable): IntentSender? {
+        if (!isAndroid10) return null
+        return MediaStorePermissionHelper.writeRequestIntentSenderFrom(exception)
     }
 
     /** The song was truncated but not fully rewritten; [pending] keeps its edited audio. */
@@ -1369,7 +1441,6 @@ class SongMetadataEditor(
         }
     }
 
-    @RequiresApi(Build.VERSION_CODES.R)
     private fun updateMediaStoreMetadata(
         songId: Long,
         title: String,
@@ -1387,11 +1458,15 @@ class SongMetadataEditor(
                 put(MediaStore.Audio.Media.TITLE, title)
                 put(MediaStore.Audio.Media.ARTIST, artist)
                 put(MediaStore.Audio.Media.ALBUM, album)
-                put(MediaStore.Audio.Media.GENRE, genre)
+                // GENRE and ALBUM_ARTIST are MediaStore columns from Android 11; older versions
+                // reject them and pick the tags up from the file when it is scanned again.
+                if (!isLegacyAndroid) {
+                    put(MediaStore.Audio.Media.GENRE, genre)
+                }
                 val encodedTrack = ((discNumber ?: 0) * 1000) + trackNumber
                 put(MediaStore.Audio.Media.TRACK, encodedTrack)
                 put(MediaStore.Audio.Media.DATE_MODIFIED, System.currentTimeMillis() / 1000)
-                if (!albumArtist.isNullOrBlank()) {
+                if (!isLegacyAndroid && !albumArtist.isNullOrBlank()) {
                     put(MediaStore.Audio.Media.ALBUM_ARTIST, albumArtist)
                 }
             }
@@ -1724,7 +1799,9 @@ data class SongMetadataEditResult(
     val success: Boolean,
     val updatedAlbumArtUri: String?,
     val error: MetadataEditError? = null,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    /** System write-consent dialog to launch before retrying, set for [MetadataEditError.WRITE_CONSENT_REQUIRED]. */
+    val recoveryIntentSender: IntentSender? = null
 )
 
 data class CoverArtUpdate(

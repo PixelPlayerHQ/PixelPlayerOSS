@@ -19,12 +19,7 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven("https://jitpack.io") {
-            content {
-                includeGroup("com.github.philburk")
-                includeGroup("com.github.racra")
-            }
-        }
+        maven { url = uri("https://jitpack.io") }
     }
 }
 

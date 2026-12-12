@@ -37,6 +37,9 @@ val enableComposeCompilerReports = providers.gradleProperty("pixelplayer.enableC
     .getOrElse("false")
     .toBoolean()
 
+val audioStreamBaseUrl = providers.gradleProperty("pixelplayer.audioStreamBaseUrl")
+    .getOrElse("http://127.0.0.1:8080/stream/")
+
 @Suppress("DEPRECATION")
 android {
     namespace = "com.lostf1sh.pixelplayeross"
@@ -84,6 +87,11 @@ android {
         versionCode = (project.findProperty("APP_VERSION_CODE") as? String)?.toInt() ?: 1
         versionName = (project.findProperty("APP_VERSION_NAME") as? String) ?: "1.0.0"
 
+        buildConfigField(
+            "String",
+            "AUDIO_STREAM_BASE_URL",
+            "\"${audioStreamBaseUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\""
+        )
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

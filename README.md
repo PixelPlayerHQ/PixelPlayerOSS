@@ -93,6 +93,11 @@ Build the debug APK:
 JAVA_HOME=/usr/lib/jvm/java-21-openjdk ./gradlew :app:assembleDebug
 ```
 
+For development-only audio streams, `audiostream://<id>` resolves to `/stream/<id>` on
+`http://127.0.0.1:8080` by default. Override the base endpoint with
+`-Ppixelplayer.audioStreamBaseUrl=http://10.0.2.2:8080/stream/` when building for an Android
+emulator with a server running on the host. Resolved stream URLs are only used during playback.
+
 Build one universal debug APK for local installation:
 
 ```sh

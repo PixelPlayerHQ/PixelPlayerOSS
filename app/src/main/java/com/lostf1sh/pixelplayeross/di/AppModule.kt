@@ -52,6 +52,8 @@ import com.lostf1sh.pixelplayeross.data.repository.SongRepository
 import com.lostf1sh.pixelplayeross.data.repository.TransitionRepository
 import com.lostf1sh.pixelplayeross.data.repository.TransitionRepositoryImpl
 import com.lostf1sh.pixelplayeross.data.repository.FolderTreeBuilder
+import com.lostf1sh.pixelplayeross.data.stream.AudioStreamResolver
+import com.lostf1sh.pixelplayeross.data.stream.LocalHttpAudioStreamResolver
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -123,6 +125,11 @@ object AppModule {
     fun provideWorkManager(@ApplicationContext context: Context): WorkManager {
         return WorkManager.getInstance(context)
     }
+
+    @Singleton
+    @Provides
+    fun provideAudioStreamResolver(): AudioStreamResolver =
+        LocalHttpAudioStreamResolver(BuildConfig.AUDIO_STREAM_BASE_URL)
 
     @Singleton
     @Provides

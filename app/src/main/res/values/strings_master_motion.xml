@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setcat_dev_motion_section">Animations &amp; optimization</string>
+    <string name="setcat_master_animations_title">Master animations</string>
+    <string name="setcat_master_animations_subtitle">Use the animation set from the PixelPlayer master branch: AOSP shared-axis screen transitions, depth blur, dim and rounded corners synced with navigation, and blur behind the expanding player.</string>
+    <string name="setcat_disable_blur_title">Disable blur effects</string>
+    <string name="setcat_disable_blur_subtitle">Turn off blur effects across the app (screen depth, expanding player, lyrics) to save battery and GPU resources.</string>
+</resources>

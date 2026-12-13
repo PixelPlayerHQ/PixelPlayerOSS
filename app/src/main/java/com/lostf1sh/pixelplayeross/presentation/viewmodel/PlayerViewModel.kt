@@ -463,6 +463,12 @@ class PlayerViewModel @Inject constructor(
             initialValue = ThemePreference.ALBUM_ART
         )
 
+    val masterAnimationsEnabled: StateFlow<Boolean> = userPreferencesRepository.masterAnimationsEnabledFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    val disableBlurAllOver: StateFlow<Boolean> = userPreferencesRepository.disableBlurAllOverFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     val navBarCornerRadius: StateFlow<Int> = userPreferencesRepository.navBarCornerRadiusFlow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 32)
 
     val navBarStyle: StateFlow<String> = userPreferencesRepository.navBarStyleFlow

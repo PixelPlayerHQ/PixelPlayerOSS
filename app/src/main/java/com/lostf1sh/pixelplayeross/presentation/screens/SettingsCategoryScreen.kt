@@ -88,6 +88,8 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.BlurOff
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.UnfoldMore
@@ -1319,6 +1321,25 @@ fun SettingsCategoryScreen(
                             }
                         }
                         SettingsCategory.DEVELOPER -> {
+                            SettingsSubsection(title = stringResource(R.string.setcat_dev_motion_section)) {
+                                SwitchSettingItem(
+                                    title = stringResource(R.string.setcat_master_animations_title),
+                                    subtitle = stringResource(R.string.setcat_master_animations_subtitle),
+                                    checked = uiState.masterAnimationsEnabled,
+                                    onCheckedChange = { settingsViewModel.setMasterAnimationsEnabled(it) },
+                                    leadingIcon = { Icon(Icons.Rounded.Animation, null, tint = MaterialTheme.colorScheme.secondary) },
+                                    modifier = Modifier.settingHighlight("item_developer_master_animations", highlightKey)
+                                )
+                                SwitchSettingItem(
+                                    title = stringResource(R.string.setcat_disable_blur_title),
+                                    subtitle = stringResource(R.string.setcat_disable_blur_subtitle),
+                                    checked = uiState.disableBlurAllOver,
+                                    onCheckedChange = { settingsViewModel.setDisableBlurAllOver(it) },
+                                    leadingIcon = { Icon(Icons.Rounded.BlurOff, null, tint = MaterialTheme.colorScheme.secondary) },
+                                    modifier = Modifier.settingHighlight("item_developer_disable_blur", highlightKey)
+                                )
+                            }
+
                             SettingsSubsection(title = stringResource(R.string.setcat_experiments)) {
                                 SettingsItem(
                                     title = stringResource(R.string.setcat_experimental_title),

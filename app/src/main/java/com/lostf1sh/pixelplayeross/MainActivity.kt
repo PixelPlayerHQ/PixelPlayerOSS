@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
+import kotlin.math.roundToInt
 import android.os.Bundle
 import com.lostf1sh.pixelplayeross.utils.traceSection
 import android.provider.Settings
@@ -1000,8 +1001,29 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 ) { innerPadding ->
+                    // Master animation set: the content behind the player blurs as the player
+                    // sheet expands. Skipped entirely when "Disable Blur Effects" is on.
+                    val masterAnimationsEnabled by playerViewModel.masterAnimationsEnabled.collectAsStateWithLifecycle()
+                    val disableBlurAllOver by playerViewModel.disableBlurAllOver.collectAsStateWithLifecycle()
+                    val predictiveBackCollapseFraction by playerViewModel.predictiveBackCollapseFraction.collectAsStateWithLifecycle()
+                    val behindPlayerBlurCache = remember { com.lostf1sh.pixelplayeross.presentation.components.BlurEffectCache() }
                     Box(
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                    if (!masterAnimationsEnabled || disableBlurAllOver) {
+                                        renderEffect = null
+                                    } else {
+                                        val expansion = playerViewModel.playerContentExpansionFraction.value
+                                        val fraction = (expansion * (1f - predictiveBackCollapseFraction)).coerceIn(0f, 1f)
+                                        // Quantize to 2px steps: rebuild the RenderEffect only when the
+                                        // blur crosses a step, reuse the cached object otherwise.
+                                        val quantizedBlurPx = (fraction * 120f / 2f).roundToInt() * 2f
+                                        renderEffect = behindPlayerBlurCache.get(quantizedBlurPx)
+                                    }
+                                }
+                            }
                     ) {
                         AppNavigation(
                             playerViewModel = playerViewModel,

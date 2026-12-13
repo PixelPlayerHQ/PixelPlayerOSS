@@ -103,6 +103,8 @@ data class SettingsUiState(
     val fullPlayerLoadingTweaks: FullPlayerLoadingTweaks = FullPlayerLoadingTweaks(),
     val showPlayerFileInfo: Boolean = true,
     val showScrollbar: Boolean = true,
+    val masterAnimationsEnabled: Boolean = false,
+    val disableBlurAllOver: Boolean = false,
     val albumArtQuality: AlbumArtQuality = AlbumArtQuality.MEDIUM,
     val albumArtCacheLimitMb: Int = 200,
     val tapBackgroundClosesPlayer: Boolean = false,
@@ -566,6 +568,18 @@ class SettingsViewModel @Inject constructor(
                 _uiState.update { it.copy(showScrollbar = enabled) }
             }
         }
+
+        viewModelScope.launch {
+            userPreferencesRepository.masterAnimationsEnabledFlow.collect { enabled ->
+                _uiState.update { it.copy(masterAnimationsEnabled = enabled) }
+            }
+        }
+
+        viewModelScope.launch {
+            userPreferencesRepository.disableBlurAllOverFlow.collect { disabled ->
+                _uiState.update { it.copy(disableBlurAllOver = disabled) }
+            }
+        }
     }
 
     fun setAppRebrandDialogShown(wasShown: Boolean) {
@@ -730,6 +744,18 @@ class SettingsViewModel @Inject constructor(
     fun setShowScrollbar(enabled: Boolean) {
         viewModelScope.launch {
             userPreferencesRepository.setShowScrollbar(enabled)
+        }
+    }
+
+    fun setMasterAnimationsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.setMasterAnimationsEnabled(enabled)
+        }
+    }
+
+    fun setDisableBlurAllOver(disabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.setDisableBlurAllOver(disabled)
         }
     }
 

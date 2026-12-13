@@ -887,6 +887,26 @@ object SettingsRegistry {
                 keywordsStatic = listOf("experimental", "labs", "tweaks", "beta")
             ),
             SettingSpec(
+                id = "developer_master_animations",
+                itemKey = "item_developer_master_animations",
+                titleRes = R.string.setcat_master_animations_title,
+                subtitleRes = R.string.setcat_master_animations_subtitle,
+                category = SettingsCategory.DEVELOPER,
+                subscreenRoute = Screen.SettingsCategory.createRoute("developer"),
+                type = SettingType.SWITCH,
+                keywordsStatic = listOf("animations", "transitions", "master", "motion", "blur depth")
+            ),
+            SettingSpec(
+                id = "developer_disable_blur",
+                itemKey = "item_developer_disable_blur",
+                titleRes = R.string.setcat_disable_blur_title,
+                subtitleRes = R.string.setcat_disable_blur_subtitle,
+                category = SettingsCategory.DEVELOPER,
+                subscreenRoute = Screen.SettingsCategory.createRoute("developer"),
+                type = SettingType.SWITCH,
+                keywordsStatic = listOf("blur", "optimization", "performance", "battery", "gpu")
+            ),
+            SettingSpec(
                 id = "developer_daily_mix",
                 itemKey = "item_developer_daily_mix",
                 titleRes = R.string.setcat_force_daily_mix_title,

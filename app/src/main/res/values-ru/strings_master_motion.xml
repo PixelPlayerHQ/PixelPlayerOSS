@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setcat_dev_motion_section">Анимации и оптимизация</string>
+    <string name="setcat_master_animations_title">Анимации из master</string>
+    <string name="setcat_master_animations_subtitle">Набор анимаций из ветки master: переходы между экранами в стиле AOSP (shared axis), размытие, затемнение и скругление углов экрана при навигации, а также размытие фона при раскрытии плеера.</string>
+    <string name="setcat_disable_blur_title">Отключить эффекты размытия</string>
+    <string name="setcat_disable_blur_subtitle">Отключает размытие по всему приложению (глубина экранов, раскрывающийся плеер, текст песен), чтобы экономить заряд и ресурсы GPU.</string>
+</resources>

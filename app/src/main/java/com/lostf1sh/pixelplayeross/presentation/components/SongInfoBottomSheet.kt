@@ -7,6 +7,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -396,6 +397,10 @@ fun SongInfoBottomSheet(
                             }
                             val isEditable = remember(song) { songInfoViewModel.isSongEditable(song) }
                             val isSdCardBlocked = remember(song) { songInfoViewModel.isSdCardWriteBlocked(song) }
+                            val sdCardBlockedMessage = stringResource(
+                                R.string.song_edit_sd_card_blocked,
+                                Build.VERSION.RELEASE
+                            )
                             if (isEditable) {
                                 FilledTonalIconButton(
                                     modifier = Modifier
@@ -408,16 +413,7 @@ fun SongInfoBottomSheet(
                                     ),
                                     onClick = {
                                         if (isSdCardBlocked) {
-                                            val message = if (java.util.Locale.getDefault().language == "ru") {
-                                                "Не удалось сохранить теги: на Android ${android.os.Build.VERSION.RELEASE} " +
-                                                    "нельзя записывать в файлы на SD-карте. " +
-                                                    "Скопируйте трек во внутреннюю память."
-                                            } else {
-                                                "Cannot edit tags: Android ${android.os.Build.VERSION.RELEASE} " +
-                                                    "does not allow writing to files on an SD card. " +
-                                                    "Copy the song to internal storage."
-                                            }
-                                            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                                            Toast.makeText(context, sdCardBlockedMessage, Toast.LENGTH_LONG).show()
                                         } else {
                                             showEditSheet = true
                                         }

@@ -264,4 +264,5 @@
     <string name="musicbrainz_match_score">Степень совпадения: %1$d%%</string>
     <string name="musicbrainz_applied">Идентификаторы MusicBrainz сохранены. Отсутствующий год и названия-заглушки были дополнены.</string>
     <string name="cloud_playlist_download">Скачать плейлист</string>
+    <string name="song_edit_sd_card_blocked">Не удалось сохранить теги: на Android %1$s нельзя записывать в файлы на SD-карте. Скопируйте трек во внутреннюю память.</string>
 </resources>

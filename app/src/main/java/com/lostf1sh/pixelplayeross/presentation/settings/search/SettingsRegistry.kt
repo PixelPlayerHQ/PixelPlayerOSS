@@ -894,7 +894,9 @@ object SettingsRegistry {
                 category = SettingsCategory.DEVELOPER,
                 subscreenRoute = Screen.SettingsCategory.createRoute("developer"),
                 type = SettingType.SWITCH,
-                keywordsStatic = listOf("animations", "transitions", "master", "motion", "blur depth")
+                keywordsStatic = listOf("animations", "transitions", "master", "motion", "blur depth"),
+                getValue = { it.masterAnimationsEnabled },
+                onToggle = { viewModel, checked -> viewModel.setMasterAnimationsEnabled(checked) }
             ),
             SettingSpec(
                 id = "developer_disable_blur",
@@ -904,7 +906,9 @@ object SettingsRegistry {
                 category = SettingsCategory.DEVELOPER,
                 subscreenRoute = Screen.SettingsCategory.createRoute("developer"),
                 type = SettingType.SWITCH,
-                keywordsStatic = listOf("blur", "optimization", "performance", "battery", "gpu")
+                keywordsStatic = listOf("blur", "optimization", "performance", "battery", "gpu"),
+                getValue = { it.disableBlurAllOver },
+                onToggle = { viewModel, checked -> viewModel.setDisableBlurAllOver(checked) }
             ),
             SettingSpec(
                 id = "developer_daily_mix",

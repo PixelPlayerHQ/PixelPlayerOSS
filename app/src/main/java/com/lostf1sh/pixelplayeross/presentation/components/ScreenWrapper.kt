@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.util.UnstableApi
@@ -49,25 +50,34 @@ fun ScreenWrapper(
     content: @Composable () -> Unit
 ) {
     val masterAnimationsEnabled by playerViewModel.masterAnimationsEnabled.collectAsStateWithLifecycle()
-    if (masterAnimationsEnabled) {
-        // Animation set ported from the master branch (Settings → Developer options).
-        val disableBlurAllOver by playerViewModel.disableBlurAllOver.collectAsStateWithLifecycle()
-        MasterScreenSurface(
-            navController = navController,
-            animatedVisibilityScope = animatedVisibilityScope,
-            disableBlurAllOver = disableBlurAllOver,
-            modifier = modifier,
-            content = content
-        )
-    } else {
-        ScreenSurface(navController = navController, modifier = modifier, content = content)
-    }
+    val disableBlurAllOver by playerViewModel.disableBlurAllOver.collectAsStateWithLifecycle()
+    // Keep the content under one stable parent and switch only the effects. Choosing between two
+    // different wrapper composables would discard the remembered state of the screen beneath.
+    ScreenSurface(
+        navController = navController,
+        masterAnimationsEnabled = masterAnimationsEnabled,
+        disableBlurAllOver = disableBlurAllOver,
+        animatedVisibilityScope = animatedVisibilityScope,
+        modifier = modifier,
+        content = content
+    )
 }
 
+/**
+ * Depth surface for a screen.
+ *
+ * The legacy path dims a screen that is being pushed over and rounds its corners while it is
+ * paused. The master animation set (Settings → Developer options) additionally blurs it and
+ * keeps the values in sync with the NavHost's own enter/exit transition, including predictive
+ * back. "Disable Blur Effects" removes the blur and compensates with a stronger dim.
+ */
 @Composable
 internal fun ScreenSurface(
     navController: NavController,
     modifier: Modifier = Modifier,
+    masterAnimationsEnabled: Boolean = false,
+    disableBlurAllOver: Boolean = false,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
     content: @Composable () -> Unit
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -111,160 +121,79 @@ internal fun ScreenSurface(
     val shouldDim = myEntry != null && previousEntryId == myEntry.id
 
     val targetRadius = if (shouldRunDepthEffects && !isResumed) 32f else 0f
-    val cornerRadius by animateFloatAsState(
-        targetValue = targetRadius,
-        animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
-        label = "cornerRadius"
-    )
-
-    val targetDim = if (shouldRunDepthEffects && shouldDim) 0.4f else 0f
-    val dimAlpha by animateFloatAsState(
-        targetValue = targetDim,
-        animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
-        label = "dimAlpha"
-    )
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .graphicsLayer {
-                compositingStrategy = if (shouldRunDepthEffects) {
-                    CompositingStrategy.Offscreen
-                } else {
-                    CompositingStrategy.Auto
-                }
-                if (shouldRunDepthEffects && cornerRadius > 0.5f) {
-                    this.shape = RoundedCornerShape(cornerRadius.dp)
-                    this.clip = true
-                } else {
-                    this.clip = false
-                }
-            }
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        content()
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = dimAlpha }
-                .background(Color.Black)
-        )
-    }
-}
-
-
-/**
- * Port of master's ScreenWrapper depth effect. While another screen is pushed on top, the
- * screen underneath is dimmed, blurred and gets rounded corners. The three values are driven
- * by the NavHost's own enter/exit [androidx.compose.animation.core.Transition], so they stay
- * perfectly in sync with the slide animation (and with predictive back).
- *
- * "Disable Blur Effects" (developer options) removes the blur and compensates with a
- * stronger dim.
- */
-@Composable
-internal fun MasterScreenSurface(
-    navController: NavController,
-    animatedVisibilityScope: AnimatedVisibilityScope?,
-    disableBlurAllOver: Boolean,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
-) {
-    val lifecycleOwner = LocalLifecycleOwner.current
-
-    var isResumed by remember {
-        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
-    }
-
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                isResumed = true
-            } else if (event == Lifecycle.Event.ON_PAUSE) {
-                isResumed = false
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    val visibleEntries by navController.visibleEntries.collectAsStateWithLifecycle()
-    val myEntry = lifecycleOwner as? androidx.navigation.NavBackStackEntry
-
-    val currentBackStackEntry by navController.currentBackStackEntryAsState()
-    val myRoute = myEntry?.destination?.route
-    val isMainRootScreen = isMainRootRoute(myRoute)
-    val hasVisibleNonMainRootScreen = visibleEntries.any { entry ->
-        entry.destination.route?.let { route -> !isMainRootRoute(route) } == true
-    }
-    val shouldRunDepthEffects = !isMainRootScreen || hasVisibleNonMainRootScreen
-
-    // The screen "behind" during a push, a committed pop or a predictive back gesture is
-    // always previousBackStackEntry (see ScreenSurface for the long explanation).
-    val previousEntryId = navController.previousBackStackEntry?.id.also { _ -> currentBackStackEntry }
-    val shouldDim = myEntry != null && previousEntryId == myEntry.id
-
-    val targetRadius = if (shouldRunDepthEffects && !isResumed) 32f else 0f
-    val transition = animatedVisibilityScope?.transition
-    val depthEasing = CubicBezierEasing(0.5f, 0f, 0.8f, 0.2f)
-    val dimTarget = if (disableBlurAllOver) 0.75f else 0.4f
-
-    // Corner radius
-    val animatedCornerRadius = if (transition != null) {
-        val animatedValue by transition.animateFloat(
-            transitionSpec = { tween(durationMillis = 350, easing = FastOutSlowInEasing) },
-            label = "cornerRadius"
-        ) { state ->
-            if (shouldRunDepthEffects && (state == EnterExitState.PostExit || state == EnterExitState.PreEnter)) 32f else 0f
-        }
-        animatedValue
-    } else {
-        val fallback = remember { Animatable(targetRadius) }
-        LaunchedEffect(targetRadius) {
-            fallback.animateTo(targetRadius, animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing))
-        }
-        fallback.value
-    }
-
-    // Dim: strictly "behind the top screen" -> 0.4f (0.75f when blur is disabled), else 0f.
+    val dimTarget = if (masterAnimationsEnabled && disableBlurAllOver) 0.75f else 0.4f
     val targetDim = if (shouldRunDepthEffects && shouldDim) dimTarget else 0f
-    val animatedDimAlpha = if (transition != null) {
-        val animatedValue by transition.animateFloat(
-            transitionSpec = { tween(durationMillis = 350, easing = depthEasing) },
-            label = "dimAlpha"
-        ) { state ->
-            if (shouldRunDepthEffects && shouldDim &&
-                (state == EnterExitState.PostExit || state == EnterExitState.PreEnter)
-            ) dimTarget else 0f
-        }
-        animatedValue
+    val targetBlur = if (shouldRunDepthEffects && shouldDim && masterAnimationsEnabled && !disableBlurAllOver) {
+        24f
     } else {
-        val fallback = remember { Animatable(targetDim) }
-        LaunchedEffect(targetDim) {
-            fallback.animateTo(targetDim, animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing))
-        }
-        fallback.value
+        0f
     }
+    val transition = if (masterAnimationsEnabled) animatedVisibilityScope?.transition else null
+    val depthEasing = CubicBezierEasing(0.5f, 0f, 0.8f, 0.2f)
 
-    // Blur: strictly "behind the top screen" -> 24dp, else 0dp. Never when blur is disabled.
-    val targetBlur = if (shouldRunDepthEffects && shouldDim && !disableBlurAllOver) 24f else 0f
-    val animatedBlurRadius = if (transition != null) {
-        val animatedValue by transition.animateDp(
-            transitionSpec = { tween(durationMillis = 350, easing = depthEasing) },
-            label = "blurRadius"
-        ) { state ->
-            if (shouldRunDepthEffects && shouldDim && !disableBlurAllOver &&
-                (state == EnterExitState.PostExit || state == EnterExitState.PreEnter)
-            ) 24.dp else 0.dp
+    val cornerRadius: Float
+    val dimAlpha: Float
+    val blurRadius: Dp
+    when {
+        transition != null -> {
+            val animatedCornerRadius by transition.animateFloat(
+                transitionSpec = { tween(durationMillis = 350, easing = FastOutSlowInEasing) },
+                label = "cornerRadius"
+            ) { state ->
+                if (shouldRunDepthEffects && (state == EnterExitState.PostExit || state == EnterExitState.PreEnter)) 32f else 0f
+            }
+            val animatedDimAlpha by transition.animateFloat(
+                transitionSpec = { tween(durationMillis = 350, easing = depthEasing) },
+                label = "dimAlpha"
+            ) { state ->
+                if (shouldRunDepthEffects && shouldDim &&
+                    (state == EnterExitState.PostExit || state == EnterExitState.PreEnter)
+                ) dimTarget else 0f
+            }
+            val animatedBlurRadius by transition.animateDp(
+                transitionSpec = { tween(durationMillis = 350, easing = depthEasing) },
+                label = "blurRadius"
+            ) { state ->
+                if (shouldRunDepthEffects && shouldDim && !disableBlurAllOver &&
+                    (state == EnterExitState.PostExit || state == EnterExitState.PreEnter)
+                ) 24.dp else 0.dp
+            }
+            cornerRadius = animatedCornerRadius
+            dimAlpha = animatedDimAlpha
+            blurRadius = animatedBlurRadius
         }
-        animatedValue
-    } else {
-        val fallback = remember { Animatable(targetBlur) }
-        LaunchedEffect(targetBlur) {
-            fallback.animateTo(targetBlur, animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing))
+        masterAnimationsEnabled -> {
+            val fallbackCorner = remember { Animatable(targetRadius) }
+            LaunchedEffect(targetRadius) {
+                fallbackCorner.animateTo(targetRadius, animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing))
+            }
+            val fallbackDim = remember { Animatable(targetDim) }
+            LaunchedEffect(targetDim) {
+                fallbackDim.animateTo(targetDim, animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing))
+            }
+            val fallbackBlur = remember { Animatable(targetBlur) }
+            LaunchedEffect(targetBlur) {
+                fallbackBlur.animateTo(targetBlur, animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing))
+            }
+            cornerRadius = fallbackCorner.value
+            dimAlpha = fallbackDim.value
+            blurRadius = fallbackBlur.value.dp
         }
-        fallback.value.dp
+        else -> {
+            val legacyCorner by animateFloatAsState(
+                targetValue = targetRadius,
+                animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
+                label = "cornerRadius"
+            )
+            val legacyDim by animateFloatAsState(
+                targetValue = targetDim,
+                animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
+                label = "dimAlpha"
+            )
+            cornerRadius = legacyCorner
+            dimAlpha = legacyDim
+            blurRadius = 0.dp
+        }
     }
 
     Box(
@@ -280,23 +209,22 @@ internal fun MasterScreenSurface(
                 } else {
                     CompositingStrategy.Auto
                 }
-                if (shouldRunDepthEffects && animatedCornerRadius > 0.5f) {
-                    this.shape = RoundedCornerShape(animatedCornerRadius.dp)
+                if (shouldRunDepthEffects && cornerRadius > 0.5f) {
+                    this.shape = RoundedCornerShape(cornerRadius.dp)
                     this.clip = true
                 } else {
                     this.clip = false
                 }
             }
-            .blur(radius = if (shouldRunDepthEffects && !disableBlurAllOver) animatedBlurRadius else 0.dp)
+            .blur(radius = blurRadius)
             .background(MaterialTheme.colorScheme.background)
     ) {
         content()
 
-        // Dim layer overlay
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = animatedDimAlpha }
+                .graphicsLayer { alpha = dimAlpha }
                 .background(Color.Black)
         )
     }

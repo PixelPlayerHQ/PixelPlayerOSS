@@ -310,5 +310,6 @@
     <string name="musicbrainz_no_results">No suitable recordings were found.</string>
     <string name="musicbrainz_match_score">Match confidence: %1$d%%</string>
     <string name="musicbrainz_applied">MusicBrainz identifiers saved. Missing year and placeholder names were enriched.</string>
+    <string name="song_edit_sd_card_blocked">Cannot edit tags: Android %1$s does not allow writing to files on an SD card. Copy the song to internal storage.</string>
 
 </resources>

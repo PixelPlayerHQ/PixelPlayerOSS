@@ -60,7 +60,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -102,6 +104,7 @@ import com.lostf1sh.pixelplayeross.presentation.viewmodel.PlayerSheetState
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import androidx.core.content.edit
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
@@ -434,6 +437,9 @@ class MainActivity : ComponentActivity() {
                                     })
                                 } else {
                                     MainAppContent(playerViewModel, mainViewModel)
+                                    if (!isBenchmarkMode && !showCrashReportDialog) {
+                                        MigrationNotice()
+                                    }
                                 }
                             }
                         }
@@ -568,6 +574,31 @@ class MainActivity : ComponentActivity() {
     }
 
     @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+    @Composable
+    private fun MigrationNotice() {
+        val preferences = remember { getSharedPreferences("pixelplayer_migration", Context.MODE_PRIVATE) }
+        var visible by rememberSaveable { mutableStateOf(!preferences.getBoolean("seen", false)) }
+        if (!visible) return
+        fun dismiss() {
+            visible = false
+            preferences.edit { putBoolean("seen", true) }
+        }
+        AlertDialog(
+            onDismissRequest = ::dismiss,
+            title = { Text(stringResource(R.string.migration_title)) },
+            text = { Text(stringResource(R.string.migration_notice)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    dismiss()
+                    _pendingUpdatesNavigation.value = true
+                }) { Text(stringResource(R.string.migration_steps)) }
+            },
+            dismissButton = {
+                TextButton(onClick = ::dismiss) { Text(stringResource(R.string.updates_switch_action_close)) }
+            },
+        )
+    }
+
     @Composable
     private fun SetupGateLoadingScreen() {
         Box(

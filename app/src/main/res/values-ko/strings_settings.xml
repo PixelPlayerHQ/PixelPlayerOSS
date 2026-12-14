@@ -286,6 +286,11 @@
     <string name="toast_stats_regeneration_started">통계 재생성 시작됨</string>
     <string name="working_ellipsis">작업 중…</string>
     <string name="setcat_about_pixelplayer_title">PixelPlayerOSS 정보</string>
+    <string name="migration_title">PixelPlayerOSS가 PixelPlayer로 이전합니다</string>
+    <string name="migration_notice">향후 업데이트는 GitHub에서 제공됩니다. 데이터를 옮기는 동안 이 앱을 삭제하지 마세요. 설정 → 업데이트에서 안내를 다시 볼 수 있습니다.</string>
+    <string name="migration_steps">이전 방법 보기</string>
+    <string name="migration_guide">1. 앱 외부에 .pxpl 백업을 저장하고 비밀번호를 보관하세요.\n\n2. 이 앱을 유지한 채 GitHub에서 PixelPlayer(com.pixel.player)를 설치하세요. Obtainium에서는 새 저장소를 추가하세요.\n\n3. 초기 설정에서 백업을 복원하세요. 이 앱을 삭제하기 전에 보관함과 재생목록을 확인하세요. 서버에 다시 로그인하고 오프라인 곡을 다시 다운로드하세요.</string>
+    <string name="migration_github">GitHub에서 PixelPlayer 보기</string>
     <string name="updates_title">업데이트</string>
     <string name="updates_settings_subtitle">버전 확인 및 릴리스 채널</string>
     <string name="updates_check_row_title">업데이트 확인</string>

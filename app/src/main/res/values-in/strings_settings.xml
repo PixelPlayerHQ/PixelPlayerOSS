@@ -286,6 +286,11 @@
     <string name="toast_stats_regeneration_started">Regenerasi statistik dimulai</string>
     <string name="working_ellipsis">Bekerja…</string>
     <string name="setcat_about_pixelplayer_title">Tentang PixelPlayerOSS</string>
+    <string name="migration_title">PixelPlayerOSS beralih ke PixelPlayer</string>
+    <string name="migration_notice">Pembaruan berikutnya akan tersedia di GitHub. Jangan hapus aplikasi ini saat memindahkan data. Petunjuk tersedia di Setelan → Pembaruan.</string>
+    <string name="migration_steps">Lihat petunjuk</string>
+    <string name="migration_guide">1. Ekspor cadangan .pxpl ke luar aplikasi dan simpan kata sandinya.\n\n2. Pasang PixelPlayer (com.pixel.player) dari GitHub tanpa menghapus aplikasi ini. Tambahkan repositori baru di Obtainium.\n\n3. Pulihkan cadangan saat penyiapan. Periksa koleksi dan daftar putar sebelum menghapus aplikasi ini. Masuk lagi ke server dan unduh ulang lagu offline.</string>
+    <string name="migration_github">Buka PixelPlayer di GitHub</string>
     <string name="updates_title">Pembaruan</string>
     <string name="updates_settings_subtitle">Pemeriksaan versi dan saluran rilis</string>
     <string name="updates_check_row_title">Periksa pembaruan</string>

@@ -286,6 +286,11 @@
     <string name="toast_stats_regeneration_started">Statistik-Regeneration gestartet</string>
     <string name="working_ellipsis">Wird bearbeitet…</string>
     <string name="setcat_about_pixelplayer_title">Über PixelPlayerOSS</string>
+    <string name="migration_title">PixelPlayerOSS zieht zu PixelPlayer um</string>
+    <string name="migration_notice">Künftige Updates gibt es auf GitHub. Lass diese App während der Übertragung installiert. Die Anleitung findest du unter Einstellungen → Updates.</string>
+    <string name="migration_steps">Anleitung anzeigen</string>
+    <string name="migration_guide">1. Speichere eine .pxpl-Sicherung außerhalb der App und bewahre das Passwort auf.\n\n2. Installiere PixelPlayer (com.pixel.player) von GitHub zusätzlich zu dieser App. Füge in Obtainium das neue Repository hinzu.\n\n3. Stelle die Sicherung bei der Einrichtung wieder her. Prüfe Bibliothek und Playlists, bevor du diese App entfernst. Melde dich erneut bei deinen Servern an und lade Offline-Titel neu herunter.</string>
+    <string name="migration_github">PixelPlayer auf GitHub</string>
     <string name="updates_title">Updates</string>
     <string name="updates_settings_subtitle">Versionsprüfung und Release-Kanal</string>
     <string name="updates_check_row_title">Nach Updates suchen</string>

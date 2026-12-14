@@ -286,6 +286,11 @@
     <string name="toast_stats_regeneration_started">Пересоздание статистики начато</string>
     <string name="working_ellipsis">Выполняется…</string>
     <string name="setcat_about_pixelplayer_title">О PixelPlayerOSS</string>
+    <string name="migration_title">PixelPlayerOSS переходит в PixelPlayer</string>
+    <string name="migration_notice">Обновления будут выходить на GitHub. Не удаляйте это приложение во время переноса данных. Инструкция доступна в меню Настройки → Обновления.</string>
+    <string name="migration_steps">Показать инструкцию</string>
+    <string name="migration_guide">1. Сохраните копию .pxpl вне приложения. Не потеряйте пароль.\n\n2. Установите PixelPlayer (com.pixel.player) с GitHub, не удаляя это приложение. В Obtainium добавьте новый репозиторий.\n\n3. При настройке восстановите копию. Проверьте медиатеку и плейлисты перед удалением этого приложения. Снова войдите на серверы и скачайте треки для прослушивания офлайн.</string>
+    <string name="migration_github">PixelPlayer на GitHub</string>
     <string name="updates_title">Обновления</string>
     <string name="updates_settings_subtitle">Проверка версий и канал выпуска</string>
     <string name="updates_check_row_title">Проверить обновления</string>

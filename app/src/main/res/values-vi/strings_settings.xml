@@ -313,6 +313,11 @@
     <string name="cd_remove_from_history">Xóa khỏi lịch sử</string>
     <string name="cd_clear_search">Xóa tìm kiếm</string>
     <string name="backup_history_modules_line">%1$d mục · v%2$s · cấu trúc v%3$d</string>
+    <string name="migration_title">PixelPlayerOSS chuyển sang PixelPlayer</string>
+    <string name="migration_notice">Các bản cập nhật tiếp theo sẽ có trên GitHub. Giữ ứng dụng này trong khi chuyển dữ liệu. Xem lại hướng dẫn tại Cài đặt → Cập nhật ứng dụng.</string>
+    <string name="migration_steps">Xem hướng dẫn</string>
+    <string name="migration_guide">1. Xuất bản sao lưu .pxpl ra ngoài ứng dụng và giữ mật khẩu.\n\n2. Cài PixelPlayer (com.pixel.player) từ GitHub song song với ứng dụng này. Thêm kho mới trong Obtainium.\n\n3. Khôi phục khi thiết lập. Kiểm tra thư viện và danh sách phát trước khi gỡ ứng dụng này. Đăng nhập lại vào máy chủ và tải lại nhạc ngoại tuyến.</string>
+    <string name="migration_github">Xem PixelPlayer trên GitHub</string>
     <string name="updates_title">Cập nhật ứng dụng</string>
     <string name="updates_settings_subtitle">Kiểm tra phiên bản mới của PixelPlayerOSS</string>
     <string name="updates_check_row_title">Kiểm tra cập nhật</string>

@@ -286,6 +286,11 @@
     <string name="toast_stats_regeneration_started">Regeneración de estadísticas iniciada</string>
     <string name="working_ellipsis">Trabajando…</string>
     <string name="setcat_about_pixelplayer_title">Acerca de PixelPlayerOSS</string>
+    <string name="migration_title">PixelPlayerOSS pasa a PixelPlayer</string>
+    <string name="migration_notice">Las próximas actualizaciones estarán en GitHub. No desinstales esta app mientras transfieres los datos. Vuelve a ver la guía en Ajustes → Actualizaciones.</string>
+    <string name="migration_steps">Ver instrucciones</string>
+    <string name="migration_guide">1. Exporta una copia .pxpl fuera de la app y guarda la contraseña.\n\n2. Instala PixelPlayer (com.pixel.player) desde GitHub sin quitar esta app. En Obtainium, añade el nuevo repositorio.\n\n3. Restaura la copia durante la configuración. Comprueba tu biblioteca y tus listas antes de eliminar esta app. Vuelve a iniciar sesión en tus servidores y descarga de nuevo la música sin conexión.</string>
+    <string name="migration_github">Ver PixelPlayer en GitHub</string>
     <string name="updates_title">Actualizaciones</string>
     <string name="updates_settings_subtitle">Comprobación de versiones y canal de lanzamiento</string>
     <string name="updates_check_row_title">Buscar actualizaciones</string>

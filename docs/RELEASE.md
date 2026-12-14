@@ -2,6 +2,10 @@
 
 PixelPlayerOSS releases are shipped from `main` after the release candidate passes local checks and a basic device smoke test.
 
+## Final migration build
+
+Keep `com.lostf1sh.pixelplayeross`, the existing F-Droid recipe and the existing GitHub Alpha keystore. Verify the PixelPlayer download and migration section are live before directing users there. Confirm that the notice opens the guide once and that Settings → Updates still opens it later. Test exporting a .pxpl file outside the app and restoring it in `com.pixel.player` without uninstalling OSS. Do not archive the repository until both OSS channels have delivered the notice.
+
 ## Versioning
 
 Version values live in `gradle.properties`:

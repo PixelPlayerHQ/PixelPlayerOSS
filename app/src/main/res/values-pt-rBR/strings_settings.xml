@@ -1,0 +1,10 @@
+<resources>
+    <string name="migration_title">O PixelPlayerOSS está migrando para o PixelPlayer</string>
+    <string name="migration_notice">As próximas atualizações estarão no GitHub. Mantenha este aplicativo instalado enquanto transfere seus dados. Veja as instruções em Configurações → Atualizações.</string>
+    <string name="migration_steps">Ver instruções</string>
+    <string name="migration_guide">1. Exporte um backup .pxpl para fora do aplicativo e guarde a senha.\n\n2. Instale o PixelPlayer (com.pixel.player) pelo GitHub sem remover este aplicativo. No Obtainium, adicione o novo repositório.\n\n3. Restaure o backup durante a configuração. Confira a biblioteca e as playlists antes de remover este aplicativo. Entre novamente nos servidores e baixe as faixas offline outra vez.</string>
+    <string name="migration_github">Ver PixelPlayer no GitHub</string>
+    <string name="updates_title">Atualizações</string>
+    <string name="setcat_export_backup_title">Exportar backup</string>
+    <string name="updates_switch_action_close">Fechar</string>
+</resources>

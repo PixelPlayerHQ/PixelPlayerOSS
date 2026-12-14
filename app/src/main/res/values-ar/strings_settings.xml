@@ -286,6 +286,11 @@
     <string name="toast_stats_regeneration_started">بدأت عملية إعادة توليد الإحصائيات</string>
     <string name="working_ellipsis">جاري العمل…</string>
     <string name="setcat_about_pixelplayer_title">حول PixelPlayerOSS</string>
+    <string name="migration_title">ينتقل PixelPlayerOSS إلى PixelPlayer</string>
+    <string name="migration_notice">ستتوفر التحديثات القادمة على GitHub. لا تحذف هذا التطبيق أثناء نقل بياناتك. يمكنك مراجعة التعليمات في الإعدادات ← التحديثات.</string>
+    <string name="migration_steps">عرض الخطوات</string>
+    <string name="migration_guide">1. صدّر نسخة احتياطية بصيغة ‎.pxpl خارج التطبيق واحتفظ بكلمة المرور.\n\n2. ثبّت PixelPlayer ‏(com.pixel.player) من GitHub بجانب هذا التطبيق. أضف المستودع الجديد في Obtainium.\n\n3. استعد النسخة أثناء الإعداد وتحقق من مكتبتك وقوائم التشغيل قبل إزالة التطبيق القديم. سجّل الدخول إلى خوادمك مجددًا وأعد تنزيل المقاطع المتاحة بلا اتصال.</string>
+    <string name="migration_github">فتح PixelPlayer على GitHub</string>
     <string name="updates_title">التحديثات</string>
     <string name="updates_settings_subtitle">فحص الإصدارات وقناة الإصدار</string>
     <string name="updates_check_row_title">التحقق من وجود تحديثات</string>

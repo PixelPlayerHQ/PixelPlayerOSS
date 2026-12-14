@@ -355,6 +355,11 @@
     <string name="backup_history_modules_line">%1$d modules · v%2$s · schema v%3$d</string>
 
     <!-- Updates -->
+    <string name="migration_title">PixelPlayerOSS is moving to PixelPlayer</string>
+    <string name="migration_notice">Future updates will be available from GitHub. Keep this app installed while you move your data. You can find the instructions again in Settings → Updates.</string>
+    <string name="migration_steps">View instructions</string>
+    <string name="migration_guide">1. Export a .pxpl backup outside the app. Keep your backup password.\n\n2. Install PixelPlayer (com.pixel.player) from GitHub alongside this app. In Obtainium, add the new repository.\n\n3. Restore during setup and check your library and playlists before removing this app. Sign back in to your servers and download offline tracks again.</string>
+    <string name="migration_github">View PixelPlayer on GitHub</string>
     <string name="updates_title">Updates</string>
     <string name="updates_settings_subtitle">Version checks and release channel</string>
     <string name="updates_check_row_title">Check for updates</string>

@@ -314,6 +314,11 @@
     <string name="cd_remove_from_history">Odstrániť z histórie</string>
     <string name="cd_clear_search">Vymazať hľadaný výraz</string>
     <string name="backup_history_modules_line">Moduly: %1$d · v%2$s · Schéma v%3$d</string>
+    <string name="migration_title">PixelPlayerOSS sa presúva do PixelPlayera</string>
+    <string name="migration_notice">Ďalšie aktualizácie budú na GitHube. Počas prenosu dát túto aplikáciu neodinštaluj. Postup nájdeš v Nastaveniach → Aktualizácie.</string>
+    <string name="migration_steps">Zobraziť postup</string>
+    <string name="migration_guide">1. Ulož zálohu .pxpl mimo aplikácie a uschovaj si heslo.\n\n2. Nainštaluj PixelPlayer (com.pixel.player) z GitHubu popri tejto aplikácii. V Obtainiu pridaj nový repozitár.\n\n3. Pri nastavení obnov zálohu. Pred odstránením tejto aplikácie skontroluj knižnicu a zoznamy skladieb. Znova sa prihlás na servery a stiahni si offline skladby.</string>
+    <string name="migration_github">PixelPlayer na GitHube</string>
     <string name="updates_title">Aktualizácie</string>
     <string name="updates_settings_subtitle">Kontrola verzie a kanál vydaní</string>
     <string name="updates_check_row_title">Skontrolovať aktualizácie</string>

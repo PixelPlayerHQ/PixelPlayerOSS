@@ -286,6 +286,11 @@
     <string name="toast_stats_regeneration_started">Regenerering av statistikk startet</string>
     <string name="working_ellipsis">Arbeider…</string>
     <string name="setcat_about_pixelplayer_title">Om PixelPlayerOSS</string>
+    <string name="migration_title">PixelPlayerOSS flytter til PixelPlayer</string>
+    <string name="migration_notice">Fremtidige oppdateringer kommer på GitHub. Behold denne appen mens du flytter data. Du finner veiledningen under Innstillinger → Oppdateringer.</string>
+    <string name="migration_steps">Vis veiledning</string>
+    <string name="migration_guide">1. Lagre en .pxpl-sikkerhetskopi utenfor appen og ta vare på passordet.\n\n2. Installer PixelPlayer (com.pixel.player) fra GitHub ved siden av denne appen. Legg til det nye kodelageret i Obtainium.\n\n3. Gjenopprett sikkerhetskopien under oppsettet. Sjekk bibliotek og spillelister før du fjerner denne appen. Logg på serverne igjen og last ned frakoblede spor på nytt.</string>
+    <string name="migration_github">Se PixelPlayer på GitHub</string>
     <string name="updates_title">Oppdateringer</string>
     <string name="updates_settings_subtitle">Versjonskontroll og utgivelseskanal</string>
     <string name="updates_check_row_title">Se etter oppdateringer</string>

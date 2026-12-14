@@ -299,6 +299,11 @@
     <string name="working_ellipsis">Çalışıyor…</string>
 
     <!-- Updates -->
+    <string name="migration_title">PixelPlayerOSS, PixelPlayer’a taşınıyor</string>
+    <string name="migration_notice">Yeni sürümler GitHub’da yayımlanacak. Verilerini taşırken bu uygulamayı silme. Geçiş adımlarını Ayarlar → Güncellemeler bölümünde tekrar bulabilirsin.</string>
+    <string name="migration_steps">Geçiş adımlarını gör</string>
+    <string name="migration_guide">1. Yedeğini .pxpl dosyası olarak uygulama dışına kaydet. Yedek parolanı sakla.\n\n2. Bu uygulamayı kaldırmadan GitHub’dan PixelPlayer’ı (com.pixel.player) yükle. Obtainium kullanıyorsan yeni repoyu ekle.\n\n3. Kurulumda yedeği geri yükle. Eski uygulamayı kaldırmadan önce kitaplığını ve çalma listelerini kontrol et. Sunucularına tekrar giriş yapıp çevrimdışı parçaları yeniden indir.</string>
+    <string name="migration_github">GitHub’da PixelPlayer’ı aç</string>
     <string name="updates_title">Güncellemeler</string>
     <string name="updates_settings_subtitle">Sürüm denetimi ve yayın kanalı</string>
     <string name="updates_check_row_title">Güncellemeleri denetle</string>

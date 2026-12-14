@@ -301,6 +301,11 @@
     <string name="cd_remove_from_history">从历史记录移除</string>
     <string name="cd_clear_search">清空搜索</string>
     <string name="backup_history_modules_line">%1$d个模块 · 版本v%2$s · 数据库架构v%3$d</string>
+    <string name="migration_title">PixelPlayerOSS 将迁移到 PixelPlayer</string>
+    <string name="migration_notice">后续更新将在 GitHub 发布。迁移数据时请保留此应用。你可以在设置 → 更新中再次查看说明。</string>
+    <string name="migration_steps">查看步骤</string>
+    <string name="migration_guide">1. 将 .pxpl 备份导出到应用之外，并妥善保管密码。\n\n2. 从 GitHub 安装 PixelPlayer (com.pixel.player)，无需卸载此应用。若使用 Obtainium，请添加新仓库。\n\n3. 在初始设置时恢复备份。卸载此应用前请检查音乐库和播放列表。请重新登录服务器并重新下载离线歌曲。</string>
+    <string name="migration_github">在 GitHub 查看 PixelPlayer</string>
     <string name="updates_title">更新</string>
     <string name="updates_settings_subtitle">版本检查与发布渠道</string>
     <string name="updates_check_row_title">检查更新</string>

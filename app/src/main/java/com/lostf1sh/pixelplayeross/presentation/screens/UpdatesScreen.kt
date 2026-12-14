@@ -109,6 +109,22 @@ fun UpdatesScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item(key = "migration") {
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(stringResource(R.string.migration_title), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.migration_guide))
+                        PrimaryAction(stringResource(R.string.setcat_export_backup_title), onOpenBackup)
+                        SecondaryAction(stringResource(R.string.migration_github)) {
+                            context.openUrl("https://github.com/PixelPlayerHQ/PixelPlayer#moving-from-pixelplayeross")
+                        }
+                    }
+                }
+            }
             item(key = "status") {
                 UpdateStatusCard(
                     state = state,

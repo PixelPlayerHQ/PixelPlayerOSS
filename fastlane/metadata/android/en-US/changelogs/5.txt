@@ -1,0 +1,3 @@
+PixelPlayerOSS is moving to PixelPlayer. Open Settings → Updates for the migration guide.
+
+Export a .pxpl backup and install PixelPlayer (com.pixel.player) from GitHub alongside PixelPlayerOSS. Restore the backup and check your library before removing this app. Offline server downloads must be downloaded again.

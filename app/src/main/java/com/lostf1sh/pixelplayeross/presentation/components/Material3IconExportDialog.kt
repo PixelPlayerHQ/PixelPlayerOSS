@@ -1,9 +1,6 @@
 package com.lostf1sh.pixelplayeross.presentation.components
 
-import android.content.ActivityNotFoundException
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -81,14 +78,15 @@ import com.lostf1sh.pixelplayeross.utils.ROUNDED_ICON_CORNER_FRACTION
 import com.lostf1sh.pixelplayeross.utils.buildIconExportFileName
 import com.lostf1sh.pixelplayeross.utils.resolveIconColors
 import com.lostf1sh.pixelplayeross.utils.saveMaterial3IconToGallery
-import com.lostf1sh.pixelplayeross.utils.saveMaterial3IconToUri
 import com.lostf1sh.pixelplayeross.utils.shareMaterial3Icon
 import kotlinx.coroutines.launch
 import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
 
 @Composable
 fun Material3IconExportDialog(
+    onSaveAsRequest: (spec: IconExportSpec, suggestedFileName: String) -> Unit,
     onDismiss: () -> Unit,
+    isExternalExporting: Boolean = false,
 ) {
     val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
@@ -97,6 +95,7 @@ fun Material3IconExportDialog(
     var selectedShape by rememberSaveable { mutableStateOf(IconExportShape.SQUARE) }
     var selectedPalette by rememberSaveable { mutableStateOf(IconExportPalette.PRIMARY_CONTAINER) }
     var isExporting by remember { mutableStateOf(false) }
+    val isBusy = isExporting || isExternalExporting
 
     val resolvedColors = remember(colorScheme, selectedPalette) {
         resolveIconColors(colorScheme, selectedPalette)
@@ -114,31 +113,12 @@ fun Material3IconExportDialog(
         R.string.toast_about_icon_exported_gallery,
         ICON_EXPORT_GALLERY_SUBFOLDER,
     )
-    val exportedFileMessage = stringResource(R.string.toast_about_icon_exported_file)
     val exportFailedMessage = stringResource(R.string.toast_about_icon_export_failed)
     val shareChooserTitle = stringResource(R.string.about_icon_export_share_chooser)
 
-    var pendingSaveSpec by remember { mutableStateOf<IconExportSpec?>(null) }
-
-    val saveAsLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("image/png"),
-    ) { uri ->
-        val specToSave = pendingSaveSpec ?: currentSpec
-        pendingSaveSpec = null
-        if (uri == null) return@rememberLauncherForActivityResult
-
-        coroutineScope.launch {
-            isExporting = true
-            val result = saveMaterial3IconToUri(context, uri, specToSave)
-            isExporting = false
-            val toastText = if (result.isSuccess) exportedFileMessage else exportFailedMessage
-            Toast.makeText(context, toastText, Toast.LENGTH_SHORT).show()
-        }
-    }
-
     Dialog(
         onDismissRequest = {
-            if (!isExporting) onDismiss()
+            if (!isBusy) onDismiss()
         },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
@@ -181,7 +161,7 @@ fun Material3IconExportDialog(
 
                     IconButton(
                         onClick = onDismiss,
-                        enabled = !isExporting,
+                        enabled = !isBusy,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
@@ -214,7 +194,7 @@ fun Material3IconExportDialog(
 
                 PaletteSwatchRow(
                     selectedPalette = selectedPalette,
-                    enabled = !isExporting,
+                    enabled = !isBusy,
                     onSelectPalette = { selectedPalette = it },
                 )
 
@@ -222,7 +202,7 @@ fun Material3IconExportDialog(
 
                 ShapeSelectorRow(
                     selectedShape = selectedShape,
-                    enabled = !isExporting,
+                    enabled = !isBusy,
                     onSelectShape = { selectedShape = it },
                 )
 
@@ -235,7 +215,7 @@ fun Material3IconExportDialog(
                 ) {
                     Button(
                         onClick = {
-                            if (isExporting) return@Button
+                            if (isBusy) return@Button
                             val spec = currentSpec
                             val fileName = buildIconExportFileName(selectedShape, selectedPalette)
                             coroutineScope.launch {
@@ -250,13 +230,13 @@ fun Material3IconExportDialog(
                                 Toast.makeText(context, toastText, Toast.LENGTH_SHORT).show()
                             }
                         },
-                        enabled = !isExporting,
+                        enabled = !isBusy,
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     ) {
-                        if (isExporting) {
+                        if (isBusy) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
                                 strokeWidth = 2.dp,
@@ -280,19 +260,13 @@ fun Material3IconExportDialog(
 
                     FilledTonalIconButton(
                         onClick = {
-                            if (isExporting) return@FilledTonalIconButton
-                            pendingSaveSpec = currentSpec
-                            try {
-                                saveAsLauncher.launch(
-                                    buildIconExportFileName(selectedShape, selectedPalette),
-                                )
-                            } catch (_: ActivityNotFoundException) {
-                                pendingSaveSpec = null
-                                Toast.makeText(context, exportFailedMessage, Toast.LENGTH_SHORT)
-                                    .show()
-                            }
+                            if (isBusy) return@FilledTonalIconButton
+                            onSaveAsRequest(
+                                currentSpec,
+                                buildIconExportFileName(selectedShape, selectedPalette),
+                            )
                         },
-                        enabled = !isExporting,
+                        enabled = !isBusy,
                         modifier = Modifier.size(48.dp),
                     ) {
                         Icon(
@@ -303,7 +277,7 @@ fun Material3IconExportDialog(
 
                     FilledTonalIconButton(
                         onClick = {
-                            if (isExporting) return@FilledTonalIconButton
+                            if (isBusy) return@FilledTonalIconButton
                             val spec = currentSpec
                             coroutineScope.launch {
                                 isExporting = true
@@ -315,7 +289,7 @@ fun Material3IconExportDialog(
                                 }
                             }
                         },
-                        enabled = !isExporting,
+                        enabled = !isBusy,
                         modifier = Modifier.size(48.dp),
                     ) {
                         Icon(

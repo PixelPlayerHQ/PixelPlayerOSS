@@ -1,12 +1,29 @@
 package com.lostf1sh.pixelplayeross.utils
 
+import android.content.ContentResolver
+import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.compose.ui.graphics.Color
 import com.lostf1sh.pixelplayeross.ui.theme.DarkColorScheme
 import com.lostf1sh.pixelplayeross.ui.theme.LightColorScheme
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
+import io.mockk.verify
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 
 class Material3IconExporterTest {
 
@@ -113,5 +130,141 @@ class Material3IconExporterTest {
 
         assertEquals("pixelplayer_icon_primary_container_square_20261207_173000.png", fileName)
         assertTrue(fileName.matches(Regex("^[a-z0-9_]+\\.png$")))
+    }
+
+    @Test
+    fun `buildShareIconFileName generates unique safe png names across consecutive shares`() {
+        val first = buildShareIconFileName(timestampMs = 1_700_000_000_000L)
+        val second = buildShareIconFileName(timestampMs = 1_700_000_000_000L)
+
+        assertNotEquals(first, second)
+        assertTrue(first.matches(Regex("^pixelplayer_m3_icon_[0-9]+_[a-z0-9]+\\.png$")))
+        assertTrue(second.matches(Regex("^pixelplayer_m3_icon_[0-9]+_[a-z0-9]+\\.png$")))
+    }
+
+    @Test
+    fun `pruneExpiredShareCacheFiles removes expired and excess files while preserving recent and excluded ones`(
+        @TempDir tempDir: File,
+    ) {
+        val nowMs = 10_000_000_000L
+        val maxAgeMs = 60_000L
+
+        val expired = File(tempDir, "expired.png").apply {
+            writeText("old")
+            setLastModified(nowMs - maxAgeMs - 1_000L)
+        }
+        val olderRecent = File(tempDir, "recent_1.png").apply {
+            writeText("r1")
+            setLastModified(nowMs - 30_000L)
+        }
+        val midRecent = File(tempDir, "recent_2.png").apply {
+            writeText("r2")
+            setLastModified(nowMs - 20_000L)
+        }
+        val newest = File(tempDir, "recent_3.png").apply {
+            writeText("r3")
+            setLastModified(nowMs - 5_000L)
+        }
+
+        pruneExpiredShareCacheFiles(
+            directory = tempDir,
+            nowMs = nowMs,
+            maxAgeMs = maxAgeMs,
+            maxRetainedFiles = 2,
+            excludeFile = newest,
+        )
+
+        assertFalse(expired.exists(), "Expired share file should be deleted")
+        assertFalse(olderRecent.exists(), "Oldest excess share file should be pruned")
+        assertTrue(midRecent.exists(), "Recent file within retention cap should remain")
+        assertTrue(newest.exists(), "Newly created share file must never be deleted")
+    }
+
+    @Test
+    fun `deleteDocumentQuietly uses DocumentsContract for document Uris and falls back to ContentResolver`() {
+        val context = mockk<Context>()
+        val resolver = mockk<ContentResolver>(relaxed = true)
+        val uri = mockk<Uri>()
+        every { context.contentResolver } returns resolver
+
+        mockkStatic(DocumentsContract::class)
+        try {
+            every { DocumentsContract.isDocumentUri(context, uri) } returns true
+            every { DocumentsContract.deleteDocument(resolver, uri) } returns true
+
+            deleteDocumentQuietly(context, uri)
+
+            verify(exactly = 1) { DocumentsContract.deleteDocument(resolver, uri) }
+            verify(exactly = 0) { resolver.delete(any(), any(), any()) }
+
+            every { DocumentsContract.deleteDocument(resolver, uri) } returns false
+            deleteDocumentQuietly(context, uri)
+            verify(exactly = 1) { resolver.delete(uri, null, null) }
+        } finally {
+            unmockkStatic(DocumentsContract::class)
+        }
+    }
+
+    @Test
+    fun `saveMaterial3IconToUri deletes newly created document when PNG write fails`() = runTest {
+        val context = mockk<Context>()
+        val resolver = mockk<ContentResolver>(relaxed = true)
+        val uri = mockk<Uri>()
+        val bitmap = mockk<Bitmap>(relaxed = true)
+        val spec = IconExportSpec(
+            backgroundArgb = 0xFF112233.toInt(),
+            foregroundArgb = 0xFFFFFFFF.toInt(),
+        )
+        every { context.contentResolver } returns resolver
+        every { resolver.openOutputStream(uri) } returns ByteArrayOutputStream()
+        every { bitmap.compress(Bitmap.CompressFormat.PNG, 100, any()) } returns false
+
+        mockkStatic("com.lostf1sh.pixelplayeross.utils.Material3IconExporterKt")
+        mockkStatic(DocumentsContract::class)
+        try {
+            every { renderMaterial3IconBitmap(context, spec, any()) } returns bitmap
+            every { DocumentsContract.isDocumentUri(context, uri) } returns true
+            every { DocumentsContract.deleteDocument(resolver, uri) } returns true
+
+            val result = saveMaterial3IconToUri(context, uri, spec)
+
+            assertTrue(result.isFailure)
+            verify(exactly = 1) { bitmap.recycle() }
+            verify(exactly = 1) { DocumentsContract.deleteDocument(resolver, uri) }
+        } finally {
+            unmockkStatic(DocumentsContract::class)
+            unmockkStatic("com.lostf1sh.pixelplayeross.utils.Material3IconExporterKt")
+        }
+    }
+
+    @Test
+    fun `saveMaterial3IconToUri deletes newly created document when openOutputStream throws IOException`() = runTest {
+        val context = mockk<Context>()
+        val resolver = mockk<ContentResolver>(relaxed = true)
+        val uri = mockk<Uri>()
+        val bitmap = mockk<Bitmap>(relaxed = true)
+        val spec = IconExportSpec(
+            backgroundArgb = 0xFF112233.toInt(),
+            foregroundArgb = 0xFFFFFFFF.toInt(),
+        )
+        every { context.contentResolver } returns resolver
+        every { resolver.openOutputStream(uri) } throws IOException("No space left on device")
+
+        mockkStatic("com.lostf1sh.pixelplayeross.utils.Material3IconExporterKt")
+        mockkStatic(DocumentsContract::class)
+        try {
+            every { renderMaterial3IconBitmap(context, spec, any()) } returns bitmap
+            every { DocumentsContract.isDocumentUri(context, uri) } returns true
+            every { DocumentsContract.deleteDocument(resolver, uri) } returns true
+
+            val result = saveMaterial3IconToUri(context, uri, spec)
+
+            assertTrue(result.isFailure)
+            verify(exactly = 1) { bitmap.recycle() }
+            verify(exactly = 1) { DocumentsContract.deleteDocument(resolver, uri) }
+        } finally {
+            unmockkStatic(DocumentsContract::class)
+            unmockkStatic("com.lostf1sh.pixelplayeross.utils.Material3IconExporterKt")
+        }
     }
 }

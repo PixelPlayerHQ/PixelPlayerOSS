@@ -3,6 +3,9 @@ package com.lostf1sh.pixelplayeross.presentation.screens
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -62,6 +65,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
@@ -107,7 +111,12 @@ import com.lostf1sh.pixelplayeross.presentation.components.SmartImage
 import com.lostf1sh.pixelplayeross.presentation.navigation.Screen
 import com.lostf1sh.pixelplayeross.presentation.navigation.navigateSafely
 import com.lostf1sh.pixelplayeross.presentation.viewmodel.PlayerViewModel
+import com.lostf1sh.pixelplayeross.utils.IconExportSpec
+import com.lostf1sh.pixelplayeross.utils.deleteDocumentQuietly
+import com.lostf1sh.pixelplayeross.utils.saveMaterial3IconToUri
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
 import kotlin.math.roundToInt
 
@@ -285,7 +294,39 @@ fun AboutScreen(
         }
     }
 
-    var showIconExportDialog by remember { mutableStateOf(false) }
+    var showIconExportDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingIconSaveSpec by rememberSaveable { mutableStateOf<IconExportSpec?>(null) }
+    var isSavingIconToUri by remember { mutableStateOf(false) }
+
+    val exportedFileMessage = stringResource(R.string.toast_about_icon_exported_file)
+    val exportFailedMessage = stringResource(R.string.toast_about_icon_export_failed)
+
+    val iconSaveAsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("image/png"),
+    ) { uri ->
+        val specToSave = pendingIconSaveSpec
+        pendingIconSaveSpec = null
+        if (uri == null) return@rememberLauncherForActivityResult
+
+        val appContext = context.applicationContext
+        if (specToSave == null) {
+            coroutineScope.launch {
+                withContext(Dispatchers.IO) {
+                    deleteDocumentQuietly(appContext, uri)
+                }
+                Toast.makeText(appContext, exportFailedMessage, Toast.LENGTH_SHORT).show()
+            }
+            return@rememberLauncherForActivityResult
+        }
+
+        coroutineScope.launch {
+            isSavingIconToUri = true
+            val result = saveMaterial3IconToUri(appContext, uri, specToSave)
+            isSavingIconToUri = false
+            val toastText = if (result.isSuccess) exportedFileMessage else exportFailedMessage
+            Toast.makeText(appContext, toastText, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -397,6 +438,17 @@ fun AboutScreen(
 
     if (showIconExportDialog) {
         Material3IconExportDialog(
+            isExternalExporting = isSavingIconToUri,
+            onSaveAsRequest = { spec, suggestedFileName ->
+                if (isSavingIconToUri) return@Material3IconExportDialog
+                pendingIconSaveSpec = spec
+                try {
+                    iconSaveAsLauncher.launch(suggestedFileName)
+                } catch (_: ActivityNotFoundException) {
+                    pendingIconSaveSpec = null
+                    Toast.makeText(context, exportFailedMessage, Toast.LENGTH_SHORT).show()
+                }
+            },
             onDismiss = { showIconExportDialog = false },
         )
     }

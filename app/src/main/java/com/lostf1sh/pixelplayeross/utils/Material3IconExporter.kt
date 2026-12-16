@@ -11,6 +11,8 @@ import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.net.Uri
 import android.os.Environment
+import android.os.Parcelable
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import androidx.annotation.DrawableRes
 import androidx.compose.material3.ColorScheme
@@ -26,16 +28,19 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.UUID
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.parcelize.Parcelize
 
 const val DEFAULT_ICON_EXPORT_SIZE_PX = 1024
 const val DEFAULT_ICON_INSET_FRACTION = 0.19f
 const val ROUNDED_ICON_CORNER_FRACTION = 0.24f
 const val ICON_EXPORT_GALLERY_SUBFOLDER = "PixelPlayerOSS"
 private const val ICON_EXPORT_CACHE_DIRECTORY = "icon_export"
-private const val ICON_EXPORT_SHARE_FILE_NAME = "pixelplayer_m3_icon.png"
+internal const val SHARE_CACHE_MAX_AGE_MS = 24L * 60L * 60L * 1000L
+internal const val SHARE_CACHE_MAX_FILES = 10
 
 enum class IconExportShape(val fileSlug: String) {
     SQUARE("square"),
@@ -66,13 +71,14 @@ data class GlyphBounds(
     val height: Int get() = bottom - top
 }
 
+@Parcelize
 data class IconExportSpec(
     val sizePx: Int = DEFAULT_ICON_EXPORT_SIZE_PX,
     val shape: IconExportShape = IconExportShape.SQUARE,
     val backgroundArgb: Int,
     val foregroundArgb: Int,
     val insetFraction: Float = DEFAULT_ICON_INSET_FRACTION,
-)
+) : Parcelable
 
 /**
  * Resolves opaque Material 3 background and foreground colors from [colorScheme].
@@ -260,6 +266,7 @@ suspend fun saveMaterial3IconToGallery(
 
 /**
  * Exports the Material 3 icon PNG to a user-selected [uri] (e.g. from CreateDocument).
+ * Removes the newly created document if rendering or writing fails so no empty/partial file remains.
  */
 suspend fun saveMaterial3IconToUri(
     context: Context,
@@ -267,43 +274,122 @@ suspend fun saveMaterial3IconToUri(
     spec: IconExportSpec,
 ): Result<Unit> = withContext(Dispatchers.IO) {
     runCatching {
-        val bitmap = renderMaterial3IconBitmap(context, spec)
         try {
-            val outputStream = context.contentResolver.openOutputStream(uri)
-                ?: throw IOException("Unable to open selected file")
-            outputStream.use { stream ->
-                check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
-                    "PNG encoding failed"
+            val bitmap = renderMaterial3IconBitmap(context, spec)
+            try {
+                val outputStream = context.contentResolver.openOutputStream(uri)
+                    ?: throw IOException("Unable to open selected file")
+                outputStream.use { stream ->
+                    check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
+                        "PNG encoding failed"
+                    }
                 }
+            } finally {
+                bitmap.recycle()
             }
-        } finally {
-            bitmap.recycle()
+        } catch (t: Throwable) {
+            deleteDocumentQuietly(context, uri)
+            throw t
         }
     }
 }
 
 /**
- * Renders the Material 3 icon to a reusable cache file and opens the Android share sheet.
+ * Best-effort deletion of a newly created SAF document or content URI after a failed/aborted write.
+ */
+internal fun deleteDocumentQuietly(
+    context: Context,
+    uri: Uri,
+) {
+    val resolver = context.contentResolver
+    val deletedViaDocuments = runCatching {
+        DocumentsContract.isDocumentUri(context, uri) &&
+            DocumentsContract.deleteDocument(resolver, uri)
+    }.getOrDefault(false)
+    if (!deletedViaDocuments) {
+        runCatching { resolver.delete(uri, null, null) }
+    }
+}
+
+/**
+ * Builds a unique filename for a shared icon cache entry so consecutive shares never overwrite
+ * an earlier URI still held by a receiving app.
+ */
+internal fun buildShareIconFileName(
+    timestampMs: Long = System.currentTimeMillis(),
+    uniqueToken: String = UUID.randomUUID().toString().replace("-", "").take(12),
+): String {
+    val sanitizedToken = uniqueToken
+        .lowercase(Locale.US)
+        .filter { it in 'a'..'z' || it in '0'..'9' }
+        .ifEmpty { "0" }
+    return "pixelplayer_m3_icon_${timestampMs}_$sanitizedToken.png"
+}
+
+/**
+ * Removes expired or excess cached share files while leaving [excludeFile] untouched.
+ */
+internal fun pruneExpiredShareCacheFiles(
+    directory: File,
+    nowMs: Long = System.currentTimeMillis(),
+    maxAgeMs: Long = SHARE_CACHE_MAX_AGE_MS,
+    maxRetainedFiles: Int = SHARE_CACHE_MAX_FILES,
+    excludeFile: File? = null,
+) {
+    val files = directory.listFiles()?.filter { it.isFile } ?: return
+    val excludedPath = excludeFile?.let { runCatching { it.canonicalPath }.getOrNull() }
+    val kept = mutableListOf<File>()
+
+    for (file in files) {
+        if (excludedPath != null && runCatching { file.canonicalPath }.getOrNull() == excludedPath) {
+            continue
+        }
+        val ageMs = nowMs - file.lastModified()
+        if (ageMs >= maxAgeMs) {
+            runCatching { file.delete() }
+        } else {
+            kept += file
+        }
+    }
+
+    val allowedOtherFiles = (maxRetainedFiles - if (excludeFile != null) 1 else 0).coerceAtLeast(0)
+    if (kept.size > allowedOtherFiles) {
+        kept.sortBy { it.lastModified() }
+        val toRemove = kept.size - allowedOtherFiles
+        for (i in 0 until toRemove) {
+            runCatching { kept[i].delete() }
+        }
+    }
+}
+
+/**
+ * Renders the Material 3 icon to a unique cache file, prunes older cache files, and opens the
+ * Android share sheet.
  */
 suspend fun shareMaterial3Icon(
     context: Context,
     spec: IconExportSpec,
     chooserTitle: String,
 ): Result<Unit> = runCatching {
-    val uri = withContext(Dispatchers.IO) {
+    val (file, uri) = withContext(Dispatchers.IO) {
+        val directory = File(context.cacheDir, ICON_EXPORT_CACHE_DIRECTORY).apply { mkdirs() }
+        val shareFile = File(directory, buildShareIconFileName())
         val bitmap = renderMaterial3IconBitmap(context, spec)
         try {
-            val directory = File(context.cacheDir, ICON_EXPORT_CACHE_DIRECTORY).apply { mkdirs() }
-            val file = File(directory, ICON_EXPORT_SHARE_FILE_NAME)
-            file.outputStream().use { stream ->
+            shareFile.outputStream().use { stream ->
                 check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
                     "PNG encoding failed"
                 }
             }
-            FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
+        } catch (t: Throwable) {
+            runCatching { shareFile.delete() }
+            throw t
         } finally {
             bitmap.recycle()
         }
+        pruneExpiredShareCacheFiles(directory = directory, excludeFile = shareFile)
+        val shareUri = FileProvider.getUriForFile(context, "${context.packageName}.provider", shareFile)
+        shareFile to shareUri
     }
 
     val sendIntent = Intent(Intent.ACTION_SEND).apply {
@@ -316,5 +402,10 @@ suspend fun shareMaterial3Icon(
     if (context !is Activity) {
         chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
-    context.startActivity(chooser)
+    try {
+        context.startActivity(chooser)
+    } catch (t: Throwable) {
+        withContext(Dispatchers.IO) { runCatching { file.delete() } }
+        throw t
+    }
 }

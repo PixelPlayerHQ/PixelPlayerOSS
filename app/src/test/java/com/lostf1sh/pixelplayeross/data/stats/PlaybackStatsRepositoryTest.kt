@@ -263,8 +263,7 @@ class PlaybackStatsRepositoryTest {
         val genres = summary.topGenres.associate { it.genre to it.totalDurationMs }
         assertThat(genres).containsExactly(
             "House", 90_000L,
-            "Electronic", 60_000L,
-            "Unknown Genre", 10_000L
+            "Electronic", 60_000L
         )
         assertThat(summary.topGenres.single { it.genre == "House" }.playCount).isEqualTo(2)
     }
@@ -456,6 +455,36 @@ class PlaybackStatsRepositoryTest {
             weekLabel(formatArgs.first() as Int)
         }
         return PlaybackStatsRepository(testContext)
+    }
+
+    @Test
+    fun `unknown buckets from deleted songs stay out of rankings but count in totals`() = runTest {
+        val repository = createRepository()
+        val zoneId = ZoneId.systemDefault()
+        val start = LocalDate.of(2026, 4, 10)
+            .atTime(10, 0)
+            .atZone(zoneId)
+            .toInstant()
+            .toEpochMilli()
+        fun event(songId: String, offsetMs: Long) = PlaybackStatsRepository.PlaybackEvent(
+            songId = songId,
+            timestamp = start + offsetMs + 60_000L,
+            durationMs = 60_000L,
+            startTimestamp = start + offsetMs,
+            endTimestamp = start + offsetMs + 60_000L
+        )
+
+        val summary = repository.buildSummaryFromEvents(
+            range = StatsTimeRange.DAY,
+            songs = listOf(song("song-1", genre = "Rock")),
+            allEvents = listOf(event("song-1", 0L), event("deleted-song", 120_000L)),
+            nowMillis = start + 300_000L
+        )
+
+        assertThat(summary.totalPlayCount).isEqualTo(2)
+        assertThat(summary.topArtists.map { it.artist }).containsExactly("Artist")
+        assertThat(summary.topAlbums.map { it.album }).containsExactly("Album")
+        assertThat(summary.topGenres.map { it.genre }).containsExactly("Rock")
     }
 
     private fun song(

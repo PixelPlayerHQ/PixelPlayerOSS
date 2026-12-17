@@ -301,6 +301,9 @@ class PlaybackStatsRepository @Inject constructor(
                     uniqueArtists = uniqueArtists
                 )
             }
+            // Deleted or untagged songs must not fill the rankings with
+            // "Unknown Genre"; their plays still count in the totals.
+            .filterNot { it.genre.equals(UNKNOWN_GENRE, ignoreCase = true) }
             .sortedWith(
                 compareByDescending<GenrePlaybackSummary> { it.totalDurationMs }
                     .thenByDescending { it.playCount }
@@ -378,6 +381,7 @@ class PlaybackStatsRepository @Inject constructor(
                     uniqueSongs = uniqueSongCount
                 )
             }
+            .filterNot { it.artist.equals(UNKNOWN_ARTIST, ignoreCase = true) }
             .sortedWith(
                 compareByDescending<ArtistPlaybackSummary> { it.totalDurationMs }
                     .thenByDescending { it.playCount }
@@ -404,6 +408,7 @@ class PlaybackStatsRepository @Inject constructor(
                     uniqueSongs = uniqueSongCount
                 )
             }
+            .filterNot { it.album.equals(UNKNOWN_ALBUM, ignoreCase = true) }
             .sortedWith(
                 compareByDescending<AlbumPlaybackSummary> { it.totalDurationMs }
                     .thenByDescending { it.playCount }

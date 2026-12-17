@@ -303,7 +303,7 @@ class PlaybackStatsRepository @Inject constructor(
             }
             // Deleted or untagged songs must not fill the rankings with
             // "Unknown Genre"; their plays still count in the totals.
-            .filterNot { it.genre.equals(UNKNOWN_GENRE, ignoreCase = true) }
+            .filterNot { isMissingTag(it.genre, UNKNOWN_GENRE) }
             .sortedWith(
                 compareByDescending<GenrePlaybackSummary> { it.totalDurationMs }
                     .thenByDescending { it.playCount }
@@ -381,7 +381,7 @@ class PlaybackStatsRepository @Inject constructor(
                     uniqueSongs = uniqueSongCount
                 )
             }
-            .filterNot { it.artist.equals(UNKNOWN_ARTIST, ignoreCase = true) }
+            .filterNot { isMissingTag(it.artist, UNKNOWN_ARTIST) }
             .sortedWith(
                 compareByDescending<ArtistPlaybackSummary> { it.totalDurationMs }
                     .thenByDescending { it.playCount }
@@ -408,7 +408,7 @@ class PlaybackStatsRepository @Inject constructor(
                     uniqueSongs = uniqueSongCount
                 )
             }
-            .filterNot { it.album.equals(UNKNOWN_ALBUM, ignoreCase = true) }
+            .filterNot { isMissingTag(it.album, UNKNOWN_ALBUM) }
             .sortedWith(
                 compareByDescending<AlbumPlaybackSummary> { it.totalDurationMs }
                     .thenByDescending { it.playCount }
@@ -830,6 +830,14 @@ class PlaybackStatsRepository @Inject constructor(
     }
 
     private fun String.normalizedArtistKey(): String = trim().lowercase(Locale.ROOT)
+
+    /**
+     * MediaStore reports missing tags as "<unknown>"/"unknown" and SyncWorker
+     * preserves those nonblank values, so rankings must exclude them alongside
+     * the repository's own Unknown buckets.
+     */
+    private fun isMissingTag(value: String, bucket: String): Boolean =
+        value.trim().lowercase(Locale.ROOT) in setOf("unknown", "<unknown>", bucket.lowercase(Locale.ROOT))
 
     private fun sliceSpanByDay(span: PlaybackSpan, zoneId: ZoneId): List<DaySlice> {
         if (span.durationMs <= 0L) return emptyList()

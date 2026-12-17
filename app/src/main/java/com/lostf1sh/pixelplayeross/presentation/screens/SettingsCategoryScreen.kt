@@ -1071,6 +1071,28 @@ fun SettingsCategoryScreen(
                                         modifier = Modifier.settingHighlight("item_playback_smart_crossfade", highlightKey)
                                     )
                                 }
+                                val playPauseFadeDisabledLabel =
+                                    stringResource(R.string.label_disabled)
+                                SliderSettingsItem(
+                                    label = stringResource(R.string.setcat_play_pause_fade_duration),
+                                    value = uiState.playPauseFadeDurationMs.toFloat(),
+                                    valueRange = 0f..2000f,
+                                    steps = 19,
+                                    onValueChange = {
+                                        settingsViewModel.setPlayPauseFadeDurationMs(it.toInt())
+                                    },
+                                    valueText = { value ->
+                                        if (value <= 0f) {
+                                            playPauseFadeDisabledLabel
+                                        } else {
+                                            "${value.toInt()} ms"
+                                        }
+                                    },
+                                    modifier = Modifier.settingHighlight(
+                                        "item_playback_play_pause_fade_duration",
+                                        highlightKey
+                                    )
+                                )
                                 Surface(
                                     color = MaterialTheme.colorScheme.surfaceContainer,
                                     modifier = Modifier

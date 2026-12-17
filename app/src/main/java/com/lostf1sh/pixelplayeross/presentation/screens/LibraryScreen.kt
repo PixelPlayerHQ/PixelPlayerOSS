@@ -2301,7 +2301,7 @@ private fun LibraryInlineSyncIndicator(
     val labelStyle = MaterialTheme.typography.labelSmall
     val density = LocalDensity.current
     val labelHeight = with(density) {
-        maxOf(labelStyle.fontSize, labelStyle.lineHeight).toDp()
+        (if (labelStyle.lineHeight > labelStyle.fontSize) labelStyle.lineHeight else labelStyle.fontSize).toDp()
     }
     // vertical padding (6+6) + gap (4) + progress bar (4)
     val reservedHeight = labelHeight + 20.dp

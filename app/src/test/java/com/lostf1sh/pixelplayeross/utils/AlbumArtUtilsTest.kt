@@ -322,4 +322,20 @@ class AlbumArtUtilsTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun detectImageMimeType_recognizesCommonCoverFormats() {
+        assertThat(
+            AlbumArtUtils.detectImageMimeType(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()))
+        ).isEqualTo("image/jpeg")
+        assertThat(
+            AlbumArtUtils.detectImageMimeType(
+                byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+            )
+        ).isEqualTo("image/png")
+        assertThat(
+            AlbumArtUtils.detectImageMimeType("RIFFxxxxWEBP".toByteArray())
+        ).isEqualTo("image/webp")
+        assertThat(AlbumArtUtils.detectImageMimeType(byteArrayOf(1, 2, 3))).isNull()
+    }
 }

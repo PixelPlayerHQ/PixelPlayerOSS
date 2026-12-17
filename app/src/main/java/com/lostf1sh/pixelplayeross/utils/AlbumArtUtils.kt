@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import com.lostf1sh.pixelplayeross.data.diagnostics.PerformanceMetrics
+import com.lostf1sh.pixelplayeross.data.media.AudioMetadataArtwork
 import com.lostf1sh.pixelplayeross.data.media.AudioMetadataReader
 import com.lostf1sh.pixelplayeross.data.preferences.UserPreferencesRepository
 import kotlinx.coroutines.CancellationException
@@ -286,6 +287,45 @@ object AlbumArtUtils {
             }
         }
         return null
+    }
+
+    /**
+     * Original cover bytes for export, bypassing the bounded display cache.
+     * Folder covers win when enabled, mirroring [ensureAlbumArtCachedFile].
+     */
+    fun readOriginalAlbumArt(appContext: Context, filePath: String): AudioMetadataArtwork? {
+        if (filePath.isBlank() || !File(filePath).exists()) return null
+        readExternalAlbumArtBytes(filePath, isFolderAlbumArtEnabled(appContext))?.let { bytes ->
+            return AudioMetadataArtwork(bytes, detectImageMimeType(bytes))
+        }
+        runCatching { AudioMetadataReader.read(File(filePath))?.artwork }
+            .getOrNull()
+            ?.takeIf { it.bytes.isNotEmpty() }
+            ?.let { artwork ->
+                return artwork.copy(mimeType = artwork.mimeType ?: detectImageMimeType(artwork.bytes))
+            }
+        return extractEmbeddedAlbumArtBytes(filePath)?.let { bytes ->
+            AudioMetadataArtwork(bytes, detectImageMimeType(bytes))
+        }
+    }
+
+    internal fun detectImageMimeType(bytes: ByteArray): String? = when {
+        bytes.size >= 3 &&
+            bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() && bytes[2] == 0xFF.toByte() ->
+            "image/jpeg"
+        bytes.size >= 8 &&
+            bytes.copyOfRange(0, 8).contentEquals(
+                byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+            ) -> "image/png"
+        bytes.size >= 12 &&
+            bytes.copyOfRange(0, 4).contentEquals("RIFF".toByteArray()) &&
+            bytes.copyOfRange(8, 12).contentEquals("WEBP".toByteArray()) -> "image/webp"
+        bytes.size >= 6 &&
+            (bytes.copyOfRange(0, 6).contentEquals("GIF87a".toByteArray()) ||
+                bytes.copyOfRange(0, 6).contentEquals("GIF89a".toByteArray())) -> "image/gif"
+        bytes.size >= 2 && bytes[0] == 'B'.code.toByte() && bytes[1] == 'M'.code.toByte() ->
+            "image/bmp"
+        else -> null
     }
 
     fun openArtworkInputStream(

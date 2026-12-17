@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.*
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,9 +44,11 @@ import android.content.Intent
 import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
+import android.widget.Toast
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
@@ -59,6 +62,7 @@ import com.lostf1sh.pixelplayeross.R
 import java.net.URLEncoder
 import timber.log.Timber
 import com.lostf1sh.pixelplayeross.data.model.Song
+import com.lostf1sh.pixelplayeross.utils.AlbumArtUtils
 import com.lostf1sh.pixelplayeross.ui.theme.RoundedSans
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -75,6 +79,7 @@ import androidx.compose.ui.text.font.FontWeight
 import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.media3.common.Player
+import com.lostf1sh.pixelplayeross.data.media.AudioMetadataArtwork
 import com.lostf1sh.pixelplayeross.data.media.AudioMetadataReader
 import com.lostf1sh.pixelplayeross.data.media.CoverArtUpdate
 import com.lostf1sh.pixelplayeross.data.media.CustomMetadataChanges
@@ -82,6 +87,7 @@ import com.lostf1sh.pixelplayeross.data.media.CustomMetadataField
 import com.lostf1sh.pixelplayeross.data.media.buildCustomMetadataChanges
 import dev.shreyaspatil.capturable.controller.rememberCaptureController
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.Locale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -112,11 +118,103 @@ fun EditSongSheet(
         customMetadataChanges: CustomMetadataChanges
     ) -> Unit
 ) {
+    // The export host lives outside the temporary editor dialog: if Android
+    // recreates the activity while the document picker is open, the pending
+    // artwork (staged in cache, path kept in saved state) and the result
+    // callback are re-registered here instead of vanishing with the editor.
+    val context = LocalContext.current
+    val exportScope = rememberCoroutineScope()
+    var pendingCoverExportPath by rememberSaveable { mutableStateOf<String?>(null) }
+    fun writeCoverExport(uri: Uri?) {
+        val stagedPath = pendingCoverExportPath
+        pendingCoverExportPath = null
+        if (uri == null || stagedPath == null) return
+        exportScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    val staged = File(stagedPath)
+                    context.contentResolver.openOutputStream(uri)?.use { output ->
+                        staged.inputStream().use { input -> input.copyTo(output) }
+                    } ?: error("No output stream")
+                    staged.delete()
+                }.isSuccess
+            }
+            Toast.makeText(
+                context,
+                if (saved) R.string.edit_song_cover_art_exported else R.string.edit_song_cover_art_export_failed,
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+    val exportJpegLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("image/jpeg")
+    ) { uri -> writeCoverExport(uri) }
+    val exportPngLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("image/png")
+    ) { uri -> writeCoverExport(uri) }
+    val exportWebpLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("image/webp")
+    ) { uri -> writeCoverExport(uri) }
+    val exportGifLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("image/gif")
+    ) { uri -> writeCoverExport(uri) }
+    val exportBmpLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("image/bmp")
+    ) { uri -> writeCoverExport(uri) }
+    val exportTiffLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("image/tiff")
+    ) { uri -> writeCoverExport(uri) }
+    val exportAvifLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("image/avif")
+    ) { uri -> writeCoverExport(uri) }
+    val exportImageLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("image/*")
+    ) { uri -> writeCoverExport(uri) }
+    fun startCoverExport(artwork: AudioMetadataArtwork, baseName: String) {
+        exportScope.launch {
+            val mimeType = artwork.mimeType ?: AlbumArtUtils.detectImageMimeType(artwork.bytes)
+            val staged = withContext(Dispatchers.IO) {
+                runCatching {
+                    File(context.cacheDir, "pending-cover-export").apply {
+                        writeBytes(artwork.bytes)
+                    }
+                }.getOrNull()
+            }
+            if (staged == null) {
+                Toast.makeText(context, R.string.edit_song_cover_art_export_failed, Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            pendingCoverExportPath = staged.absolutePath
+            val extension = when (mimeType) {
+                "image/jpeg" -> "jpg"
+                "image/png" -> "png"
+                "image/webp" -> "webp"
+                "image/gif" -> "gif"
+                "image/bmp" -> "bmp"
+                "image/tiff" -> "tiff"
+                "image/avif" -> "avif"
+                else -> "img"
+            }
+            val fileName = "$baseName.$extension"
+            when (mimeType) {
+                "image/jpeg" -> exportJpegLauncher.launch(fileName)
+                "image/png" -> exportPngLauncher.launch(fileName)
+                "image/webp" -> exportWebpLauncher.launch(fileName)
+                "image/gif" -> exportGifLauncher.launch(fileName)
+                "image/bmp" -> exportBmpLauncher.launch(fileName)
+                "image/tiff" -> exportTiffLauncher.launch(fileName)
+                "image/avif" -> exportAvifLauncher.launch(fileName)
+                else -> exportImageLauncher.launch(fileName)
+            }
+        }
+    }
+
     MetadataEditorDialog(visible, onDismiss) {
         EditSongContent(
             song = song,
             onDismiss = onDismiss,
-            onSave = onSave
+            onSave = onSave,
+            onExportCoverArt = ::startCoverExport
         )
     }
 }
@@ -141,6 +239,7 @@ private fun EditSongContent(
         coverArtUpdate: CoverArtUpdate?,
         customMetadataChanges: CustomMetadataChanges
     ) -> Unit,
+    onExportCoverArt: (AudioMetadataArtwork, String) -> Unit,
 ) {
     var title by remember { mutableStateOf(song.title) }
     var artist by remember { mutableStateOf(song.displayArtist) }
@@ -167,6 +266,32 @@ private fun EditSongContent(
 
     var showInfoDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val exportScope = rememberCoroutineScope()
+    fun exportCoverArt() {
+        exportScope.launch {
+            val artwork = withContext(Dispatchers.IO) {
+                when {
+                    isCoverArtDeleted -> null
+                    editedCoverArt?.bytes?.isNotEmpty() == true -> AudioMetadataArtwork(
+                        editedCoverArt!!.bytes!!,
+                        editedCoverArt!!.mimeType
+                    )
+                    else -> AlbumArtUtils.readOriginalAlbumArt(context, song.path)
+                }
+            }
+            if (artwork == null || artwork.bytes.isEmpty()) {
+                Toast.makeText(context, R.string.edit_song_no_cover_art_to_export, Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            val baseName = listOf(album, title)
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .joinToString(" - ")
+                .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+                .ifBlank { "cover" }
+            onExportCoverArt(artwork, baseName)
+        }
+    }
     val pickCoverArtLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             pendingCoverArtUri = uri
@@ -353,7 +478,8 @@ private fun EditSongContent(
                         coverArtPreview = null
                         editedCoverArt = null
                         isCoverArtDeleted = false
-                    }
+                    },
+                    onExport = { exportCoverArt() }
                 )
             }
 
@@ -848,6 +974,7 @@ private fun CoverArtEditorCard(
     onPickNewArt: () -> Unit,
     onDelete: () -> Unit,
     onReset: () -> Unit,
+    onExport: () -> Unit,
 ) {
     Surface(
         modifier = modifier,
@@ -962,6 +1089,14 @@ private fun CoverArtEditorCard(
                     Icon(Icons.Rounded.Image, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(R.string.edit_song_change_cover_art), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+
+                if (!isDeleted && (preview != null || albumArtUri != null)) {
+                    FilledTonalButton(onClick = onExport) {
+                        Icon(Icons.Rounded.FileDownload, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.edit_song_export_cover_art), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
 
                 if (preview != null || isDeleted) {

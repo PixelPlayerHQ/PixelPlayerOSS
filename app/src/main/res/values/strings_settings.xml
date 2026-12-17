@@ -200,6 +200,9 @@
     <string name="setcat_crossfade_label">Crossfade</string>
     <string name="setcat_crossfade_desc">Enable smooth transition between songs.</string>
     <string name="setcat_crossfade_duration">Crossfade Duration</string>
+    <string name="setcat_play_pause_fade_duration">Play/pause fade duration</string>
+    <string name="setcat_play_pause_fade_duration_desc">Fade the volume in and out when playing or pausing. Set to Disabled for an instant cut.</string>
+    <string name="setcat_play_pause_fade_duration_value">%1$d ms</string>
     <string name="setcat_smart_crossfade_title">Smart crossfade</string>
     <string name="setcat_smart_crossfade_subtitle">Match the crossfade length to the songs\' tempo when their BPM tags are compatible.</string>
     <string name="setcat_audio_output_mode_title">Audio output mode</string>

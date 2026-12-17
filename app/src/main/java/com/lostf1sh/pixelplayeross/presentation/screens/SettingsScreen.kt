@@ -140,6 +140,10 @@ fun SettingsScreen(
     )
     val collapseFraction = topBarState.collapseFraction
     val nestedScrollConnection = topBarState.nestedScrollConnection
+    val uiState by settingsViewModel.uiState.collectAsStateWithLifecycle()
+    val launchTab = uiState.launchTab
+    val useSmoothCorners by settingsViewModel.useSmoothCorners.collectAsStateWithLifecycle()
+    var showCornerRadiusOverlay by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     // Kept as a TextFieldValue so the caret survives navigating into a result and back;

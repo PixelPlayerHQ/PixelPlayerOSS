@@ -382,6 +382,7 @@ fun SettingsCategoryScreen(
     )
     val collapseFraction = topBarState.collapseFraction
     val nestedScrollConnection = topBarState.nestedScrollConnection
+    val titleMaxLines = if (isLongTitle) 2 else 1
 
     Box(
         modifier =

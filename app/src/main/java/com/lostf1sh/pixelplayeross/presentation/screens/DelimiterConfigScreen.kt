@@ -103,6 +103,7 @@ fun DelimiterConfigScreen(
     )
     val collapseFraction = topBarState.collapseFraction
     val nestedScrollConnection = topBarState.nestedScrollConnection
+    var showResetDialog by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier

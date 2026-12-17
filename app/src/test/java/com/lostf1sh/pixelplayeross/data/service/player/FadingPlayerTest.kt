@@ -324,4 +324,19 @@ class FadingPlayerTest {
 
         verify(exactly = 0) { listener.onIsPlayingChanged(any()) }
     }
+
+    @Test
+    fun `stop without a fade keeps the volume ReplayGain set on the inner player`() =
+        runTest(dispatcher) {
+            val state = InnerState(volume = 1f, isPlaying = true)
+            val player = FadingPlayer(innerPlayer(state), TestScope(dispatcher))
+
+            // ReplayGain writes directly to the inner player, bypassing the wrapper.
+            state.volume = 0.4f
+            player.stop()
+            advanceUntilIdle()
+
+            assertTrue(state.stopped)
+            assertEquals(0.4f, state.volume)
+        }
 }

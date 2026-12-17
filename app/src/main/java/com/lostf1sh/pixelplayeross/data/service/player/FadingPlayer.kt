@@ -180,11 +180,16 @@ class FadingPlayer(
 
     override fun stop() {
         onPauseOrStopRequested()
+        // Capture the settled volume before cancelling, as pause() does: outside a fade
+        // the engine player's own volume is current (ReplayGain writes it directly), and
+        // restoring the cached logicalVolume would overwrite it with a stale level.
+        val settledVolume = settledVolume()
         fadeJob?.cancel()
+        logicalVolume = settledVolume
         super.stop()
         // A fade cut short by the stop would have restored this at its end; leaving the
         // mid-ramp volume behind would make the next play fade end near silence.
-        super.setVolume(logicalVolume)
+        super.setVolume(settledVolume)
         setFadingToPause(false)
     }
 

@@ -325,6 +325,14 @@ object AlbumArtUtils {
                 bytes.copyOfRange(0, 6).contentEquals("GIF89a".toByteArray())) -> "image/gif"
         bytes.size >= 2 && bytes[0] == 'B'.code.toByte() && bytes[1] == 'M'.code.toByte() ->
             "image/bmp"
+        bytes.size >= 4 &&
+            (bytes.copyOfRange(0, 4).contentEquals(byteArrayOf(0x49, 0x49, 0x2A, 0x00)) ||
+                bytes.copyOfRange(0, 4).contentEquals(byteArrayOf(0x4D, 0x4D, 0x00, 0x2A))) ->
+            "image/tiff"
+        bytes.size >= 12 &&
+            bytes.copyOfRange(4, 8).contentEquals("ftyp".toByteArray()) &&
+            (bytes.copyOfRange(8, 12).contentEquals("avif".toByteArray()) ||
+                bytes.copyOfRange(8, 12).contentEquals("avis".toByteArray())) -> "image/avif"
         else -> null
     }
 

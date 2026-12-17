@@ -8,6 +8,8 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import androidx.core.content.ContextCompat
 import com.google.common.truth.Truth.assertThat
+import com.lostf1sh.pixelplayeross.data.media.AudioMetadata
+import com.lostf1sh.pixelplayeross.data.media.AudioMetadataArtwork
 import com.lostf1sh.pixelplayeross.data.media.AudioMetadataReader
 import io.mockk.every
 import io.mockk.mockk
@@ -336,6 +338,113 @@ class AlbumArtUtilsTest {
         assertThat(
             AlbumArtUtils.detectImageMimeType("RIFFxxxxWEBP".toByteArray())
         ).isEqualTo("image/webp")
+        assertThat(
+            AlbumArtUtils.detectImageMimeType("GIF89a".toByteArray())
+        ).isEqualTo("image/gif")
+        assertThat(
+            AlbumArtUtils.detectImageMimeType(byteArrayOf(0x49, 0x49, 0x2A, 0x00))
+        ).isEqualTo("image/tiff")
+        assertThat(
+            AlbumArtUtils.detectImageMimeType("xxxxftypavif".toByteArray())
+        ).isEqualTo("image/avif")
         assertThat(AlbumArtUtils.detectImageMimeType(byteArrayOf(1, 2, 3))).isNull()
+    }
+
+    private fun metadataWithArtwork(bytes: ByteArray, mimeType: String?) = AudioMetadata(
+        title = null, artist = null, artists = emptyList(), albumArtist = null,
+        album = null, genre = null, composer = null, lyrics = null,
+        durationMs = null, trackNumber = null, discNumber = null, year = null,
+        bitrate = null, sampleRate = null,
+        artwork = AudioMetadataArtwork(bytes, mimeType)
+    )
+
+    @Test
+    fun readOriginalAlbumArt_prefersFolderCoverOriginalBytesWhenEnabled() {
+        val root = createTempDirectory("album-art-test").toFile()
+        try {
+            val albumDir = root.resolve("Some Album").apply { mkdirs() }
+            val songFile = albumDir.resolve("Song.mp3").apply { writeBytes(byteArrayOf(1)) }
+            // Header 7 = decodable image for the BitmapFactory stub; the rest
+            // proves the exact original bytes come back, not a reduced cache.
+            val coverBytes = ByteArray(4096) { index -> if (index == 0) 7 else (index % 251).toByte() }
+            albumDir.resolve("cover.jpg").writeBytes(coverBytes)
+            AlbumArtUtils.setFolderAlbumArtPreference(true)
+            mockkObject(AudioMetadataReader)
+            every { AudioMetadataReader.read(songFile) } returns
+                metadataWithArtwork(byteArrayOf(9, 9, 9), "image/png")
+
+            val artwork = AlbumArtUtils.readOriginalAlbumArt(mockk<Context>(), songFile.path)
+
+            assertThat(artwork?.bytes).isEqualTo(coverBytes)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun readOriginalAlbumArt_skipsFolderCoverWithoutImagePermission() {
+        val root = createTempDirectory("album-art-test").toFile()
+        try {
+            val albumDir = root.resolve("Some Album").apply { mkdirs() }
+            val songFile = albumDir.resolve("Song.mp3").apply { writeBytes(byteArrayOf(1)) }
+            albumDir.resolve("cover.jpg").writeBytes(ByteArray(2048) { 7 })
+            AlbumArtUtils.setFolderAlbumArtPreference(true)
+            every { ContextCompat.checkSelfPermission(any(), any()) } returns
+                PackageManager.PERMISSION_DENIED
+            val embedded = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+            mockkObject(AudioMetadataReader)
+            every { AudioMetadataReader.read(songFile) } returns metadataWithArtwork(embedded, null)
+
+            val artwork = AlbumArtUtils.readOriginalAlbumArt(mockk<Context>(), songFile.path)
+
+            assertThat(artwork?.bytes).isEqualTo(embedded)
+            assertThat(artwork?.mimeType).isEqualTo("image/png")
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun readOriginalAlbumArt_fallsBackToEmbeddedArtWhenFolderCoverDisabled() {
+        val root = createTempDirectory("album-art-test").toFile()
+        try {
+            val albumDir = root.resolve("Some Album").apply { mkdirs() }
+            val songFile = albumDir.resolve("Song.mp3").apply { writeBytes(byteArrayOf(1)) }
+            albumDir.resolve("cover.jpg").writeBytes(ByteArray(2048) { 7 })
+            AlbumArtUtils.setFolderAlbumArtPreference(false)
+            val embedded = "RIFFxxxxWEBP".toByteArray()
+            mockkObject(AudioMetadataReader)
+            every { AudioMetadataReader.read(songFile) } returns metadataWithArtwork(embedded, "image/webp")
+
+            val artwork = AlbumArtUtils.readOriginalAlbumArt(mockk<Context>(), songFile.path)
+
+            assertThat(artwork?.bytes).isEqualTo(embedded)
+            assertThat(artwork?.mimeType).isEqualTo("image/webp")
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun readOriginalAlbumArt_returnsNullWhenNoArtworkAnywhere() {
+        val root = createTempDirectory("album-art-test").toFile()
+        try {
+            val songFile = root.resolve("Song.mp3").apply { writeBytes(byteArrayOf(1)) }
+            AlbumArtUtils.setFolderAlbumArtPreference(false)
+            val retriever = mockk<MediaMetadataRetriever>(relaxed = true)
+            mockkObject(MediaMetadataRetrieverPool, AudioMetadataReader)
+            every { MediaMetadataRetrieverPool.acquire() } returns retriever
+            every { MediaMetadataRetrieverPool.release(any()) } returns Unit
+            every { retriever.embeddedPicture } returns null
+            every { AudioMetadataReader.read(songFile) } returns null
+
+            assertThat(AlbumArtUtils.readOriginalAlbumArt(mockk<Context>(), songFile.path)).isNull()
+            assertThat(AlbumArtUtils.readOriginalAlbumArt(mockk<Context>(), "")).isNull()
+            assertThat(
+                AlbumArtUtils.readOriginalAlbumArt(mockk<Context>(), root.resolve("missing.mp3").path)
+            ).isNull()
+        } finally {
+            root.deleteRecursively()
+        }
     }
 }

@@ -93,17 +93,20 @@ class DailyMixStateHolder @Inject constructor(
         mixPreferences.mixExclusionsFlow.collect { exclusions ->
             val (dailyIds, replacements) = synchronized(dailyMixLock) {
                 val filtered = exclusions.filter(_dailyMixSongs.value)
-                if (filtered.size != _dailyMixSongs.value.size) {
-                    _dailyMixSongs.value = filtered.toImmutableList()
-                }
-                _dailyMixSongs.value.map { it.id } to dailyMixReplacements
+                val changed = filtered.size != _dailyMixSongs.value.size
+                if (changed) _dailyMixSongs.value = filtered.toImmutableList()
+                // Only persist when something was removed: the first emission must
+                // not overwrite saved ids with the still-empty shown mix.
+                (if (changed) _dailyMixSongs.value.map { it.id } else null) to dailyMixReplacements
             }
             val yourFiltered = exclusions.filter(_yourMixSongs.value)
             val yourChanged = yourFiltered.size != _yourMixSongs.value.size
             if (yourChanged) _yourMixSongs.value = yourFiltered.toImmutableList()
             dailyMixSaveMutex.withLock {
                 // A newer replacement saves its own songs; this pass filters it next.
-                if (replacements == synchronized(dailyMixLock) { dailyMixReplacements }) {
+                if (dailyIds != null &&
+                    replacements == synchronized(dailyMixLock) { dailyMixReplacements }
+                ) {
                     userPreferencesRepository.saveDailyMixSongIds(dailyIds)
                 }
             }

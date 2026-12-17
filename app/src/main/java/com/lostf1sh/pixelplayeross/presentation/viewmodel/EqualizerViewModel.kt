@@ -219,6 +219,11 @@ class EqualizerViewModel @Inject constructor(
     fun selectPreset(preset: EqualizerPreset) {
         persistBandLevelsJob?.cancel()
         equalizerManager.applyPreset(preset)
+        // A preset that shapes the sound should be audible as soon as it is picked;
+        // leaving the equalizer off made it look broken (issues #281/#298).
+        if (EqualizerPreset.shouldEnableEqualizerForPreset(preset, _uiState.value.isEnabled)) {
+            setEnabled(true)
+        }
         _uiState.update { current ->
             current.copy(
                 currentPreset = preset,

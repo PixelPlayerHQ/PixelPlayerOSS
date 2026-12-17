@@ -94,6 +94,16 @@ data class EqualizerPreset(
             return ALL_PRESETS.find { it.name == name } ?: FLAT
         }
 
+        /**
+         * Picking a preset that actually shapes the sound is a request to hear it, so it
+         * switches the equalizer on when it was off. Without this the bands move on screen
+         * while the audio stays untouched, which reads as "the equalizer does not work"
+         * (issues #281/#298). A flat preset changes nothing audible either way, so it
+         * leaves the power state alone.
+         */
+        fun shouldEnableEqualizerForPreset(preset: EqualizerPreset, isEnabled: Boolean): Boolean =
+            !isEnabled && preset.bandLevels.any { it != 0 }
+
         /** Resolves a persisted preset name, including user-saved presets, to its bands. */
         fun resolve(
             name: String,

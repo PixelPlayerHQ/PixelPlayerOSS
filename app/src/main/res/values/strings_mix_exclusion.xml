@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mix_exclude_song">Exclude from Mix</string>
+    <string name="mix_include_song">Include in Mix</string>
+    <string name="mix_exclude_album">Exclude album from Mix</string>
+    <string name="mix_include_album">Include album in Mix</string>
+</resources>

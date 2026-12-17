@@ -2,6 +2,8 @@ package com.lostf1sh.pixelplayeross.presentation.viewmodel
 
 import com.lostf1sh.pixelplayeross.data.DailyMixManager
 import com.lostf1sh.pixelplayeross.data.model.Song
+import com.lostf1sh.pixelplayeross.data.preferences.MixExclusions
+import com.lostf1sh.pixelplayeross.data.preferences.MixPreferences
 import com.lostf1sh.pixelplayeross.data.preferences.UserPreferencesRepository
 import com.lostf1sh.pixelplayeross.data.repository.MusicRepository
 import io.mockk.coEvery
@@ -33,6 +35,7 @@ class DailyMixStateHolderTest {
     private val preferences = mockk<UserPreferencesRepository>(relaxed = true)
     private val musicRepository = mockk<MusicRepository>(relaxed = true)
     private val dailyMixManager = mockk<DailyMixManager>(relaxed = true)
+    private val mixPreferences = mockk<MixPreferences>(relaxed = true)
     private val favorites = flowOf(emptySet<String>())
 
     @Volatile
@@ -52,7 +55,8 @@ class DailyMixStateHolderTest {
             val ids = firstArg<List<String>>()
             flowOf(library.filter { it.id in ids })
         }
-        return DailyMixStateHolder(dailyMixManager, preferences, musicRepository)
+        coEvery { mixPreferences.mixExclusions() } returns MixExclusions()
+        return DailyMixStateHolder(dailyMixManager, preferences, musicRepository, mixPreferences)
     }
 
     @Test
@@ -339,6 +343,24 @@ class DailyMixStateHolderTest {
     }
 
     private fun TestScope.ownerScope(): CoroutineScope = CoroutineScope(coroutineContext + Job())
+
+    @Test
+    fun `generation filters excluded songs and albums before ranking`() = runTest {
+        val owner = CoroutineScope(Dispatchers.Default + Job())
+        val holder = holder(System.currentTimeMillis(), listOf("a"), listOf(song("a")))
+        coEvery { mixPreferences.mixExclusions() } returns MixExclusions(setOf("b"), setOf(2L))
+        coEvery { musicRepository.getAllSongsOnce() } returns
+            listOf(song("a"), song("b"), song("c").copy(albumId = 2L))
+        coEvery { dailyMixManager.generateDailyMix(any(), any(), any(), any()) } returns listOf(song("a"))
+        coEvery { dailyMixManager.generateYourMix(any(), any(), any()) } returns listOf(song("a"))
+        holder.initialize(owner)
+        holder.updateDailyMix(favorites)
+        coVerify(timeout = 5_000) {
+            dailyMixManager.generateDailyMix(match { it.map(Song::id) == listOf("a") }, any(), any(), any())
+            dailyMixManager.generateYourMix(match { it.map(Song::id) == listOf("a") }, any(), any())
+        }
+        owner.cancel()
+    }
 
     private fun song(id: String) = Song(
         id = id,

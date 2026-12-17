@@ -2,6 +2,7 @@ package com.lostf1sh.pixelplayeross.presentation.viewmodel
 
 import com.lostf1sh.pixelplayeross.data.DailyMixManager
 import com.lostf1sh.pixelplayeross.data.model.Song
+import com.lostf1sh.pixelplayeross.data.preferences.MixPreferences
 import com.lostf1sh.pixelplayeross.data.preferences.UserPreferencesRepository
 import com.lostf1sh.pixelplayeross.data.repository.MusicRepository
 import kotlinx.collections.immutable.ImmutableList
@@ -39,7 +40,8 @@ import javax.inject.Singleton
 class DailyMixStateHolder @Inject constructor(
     private val dailyMixManager: DailyMixManager,
     private val userPreferencesRepository: UserPreferencesRepository,
-    private val musicRepository: MusicRepository
+    private val musicRepository: MusicRepository,
+    private val mixPreferences: MixPreferences
 ) {
     private var scope: CoroutineScope? = null
     private var updateJob: Job? = null
@@ -128,7 +130,7 @@ class DailyMixStateHolder @Inject constructor(
         keepReplacedDailyMix: Boolean
     ) {
         val replacementsBefore = synchronized(dailyMixLock) { dailyMixReplacements }
-        val allSongs = musicRepository.getAllSongsOnce()
+        val allSongs = mixPreferences.mixExclusions().filter(musicRepository.getAllSongsOnce())
         if (allSongs.isNotEmpty()) {
             val favoriteIds = favoriteSongIdsFlow.first()
 
@@ -167,7 +169,8 @@ class DailyMixStateHolder @Inject constructor(
                 }
                 if (songs.isNotEmpty()) {
                     val songMap = songs.associateBy { it.id }
-                    val orderedSongs = dailyMixIds.mapNotNull { songMap[it] }
+                    val orderedSongs = mixPreferences.mixExclusions()
+                        .filter(dailyMixIds.mapNotNull { songMap[it] })
                     _dailyMixSongs.value = orderedSongs.toImmutableList()
                 }
             }
@@ -181,7 +184,8 @@ class DailyMixStateHolder @Inject constructor(
                 }
                 if (songs.isNotEmpty()) {
                     val songMap = songs.associateBy { it.id }
-                    val orderedSongs = yourMixIds.mapNotNull { songMap[it] }
+                    val orderedSongs = mixPreferences.mixExclusions()
+                        .filter(yourMixIds.mapNotNull { songMap[it] })
                     _yourMixSongs.value = orderedSongs.toImmutableList()
                 }
             }
@@ -255,7 +259,9 @@ class DailyMixStateHolder @Inject constructor(
     private suspend fun refreshTodaysMixes() {
         val shownIds = (_dailyMixSongs.value + _yourMixSongs.value).map { it.id }.distinct()
         if (shownIds.isEmpty()) return
-        val inLibrary = musicRepository.getSongsByIds(shownIds).first().associateBy { it.id }
+        val exclusions = mixPreferences.mixExclusions()
+        val inLibrary = exclusions.filter(musicRepository.getSongsByIds(shownIds).first())
+            .associateBy { it.id }
         val checkedIds = shownIds.toSet()
         // A song that joined a mix after the read (e.g. the saved mix finished loading) stays.
         fun List<Song>.refreshed() = mapNotNull { song ->

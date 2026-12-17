@@ -46,6 +46,7 @@ class DailyMixStateHolder @Inject constructor(
     private var scope: CoroutineScope? = null
     private var updateJob: Job? = null
     private var checkJob: Job? = null
+    private var exclusionsJob: Job? = null
 
     /** Set by every [checkAndUpdateIfNeeded] call; the running check repeats until it is clear. */
     @Volatile
@@ -83,7 +84,38 @@ class DailyMixStateHolder @Inject constructor(
     fun initialize(coroutineScope: CoroutineScope) {
         owners.push(coroutineScope)
         scope = coroutineScope
+        exclusionsJob?.cancel()
+        exclusionsJob = coroutineScope.launch { observeExclusions() }
     }
+
+    /** Excluding a song or album removes it from the mixes already shown, at once. */
+    private suspend fun observeExclusions() {
+        mixPreferences.mixExclusionsFlow.collect { exclusions ->
+            val (dailyIds, replacements) = synchronized(dailyMixLock) {
+                val filtered = exclusions.filter(_dailyMixSongs.value)
+                if (filtered.size != _dailyMixSongs.value.size) {
+                    _dailyMixSongs.value = filtered.toImmutableList()
+                }
+                _dailyMixSongs.value.map { it.id } to dailyMixReplacements
+            }
+            val yourFiltered = exclusions.filter(_yourMixSongs.value)
+            val yourChanged = yourFiltered.size != _yourMixSongs.value.size
+            if (yourChanged) _yourMixSongs.value = yourFiltered.toImmutableList()
+            dailyMixSaveMutex.withLock {
+                // A newer replacement saves its own songs; this pass filters it next.
+                if (replacements == synchronized(dailyMixLock) { dailyMixReplacements }) {
+                    userPreferencesRepository.saveDailyMixSongIds(dailyIds)
+                }
+            }
+            if (yourChanged) {
+                userPreferencesRepository.saveYourMixSongIds(yourFiltered.map { it.id })
+            }
+        }
+    }
+
+    /** [songs] minus the excluded songs and albums, for mix playback paths. */
+    suspend fun eligibleMixSongs(songs: List<Song>): List<Song> =
+        mixPreferences.mixExclusions().filter(songs)
 
     /**
      * Remove a song from the daily mix.
@@ -152,7 +184,18 @@ class DailyMixStateHolder @Inject constructor(
             _yourMixSongs.value = yourMix.toImmutableList()
             userPreferencesRepository.saveYourMixSongIds(yourMix.map { it.id })
         } else {
+            // Nothing eligible remains: clear both shown and saved mixes, unless a
+            // replacement arrived while generating (it wins and is filtered live).
+            dailyMixSaveMutex.withLock {
+                val cleared = synchronized(dailyMixLock) {
+                    (dailyMixReplacements == replacementsBefore).also { unchanged ->
+                        if (unchanged) _dailyMixSongs.value = persistentListOf()
+                    }
+                }
+                if (cleared) userPreferencesRepository.saveDailyMixSongIds(emptyList())
+            }
             _yourMixSongs.value = persistentListOf()
+            userPreferencesRepository.saveYourMixSongIds(emptyList())
         }
     }
 
@@ -281,6 +324,7 @@ class DailyMixStateHolder @Inject constructor(
             if (next == null) {
                 updateJob?.cancel()
                 checkJob?.cancel()
+                exclusionsJob?.cancel()
             }
             scope = next
         }

@@ -20,6 +20,7 @@ import com.lostf1sh.pixelplayeross.data.preferences.AppThemeMode
 import com.lostf1sh.pixelplayeross.data.preferences.CarouselStyle
 import com.lostf1sh.pixelplayeross.data.preferences.LibraryNavigationMode
 import com.lostf1sh.pixelplayeross.data.preferences.PreviousButtonBehavior
+import com.lostf1sh.pixelplayeross.data.preferences.SongTapAction
 import com.lostf1sh.pixelplayeross.data.preferences.SwipeToQueueAction
 import com.lostf1sh.pixelplayeross.data.preferences.DEFAULT_LYRICS_DUET_LAYOUT_ENABLED
 import com.lostf1sh.pixelplayeross.data.preferences.DEFAULT_LYRICS_FONT_SIZE_SP
@@ -110,6 +111,7 @@ data class SettingsUiState(
     val autoplayOnSkip: Boolean = true,
     val previousButtonBehavior: PreviousButtonBehavior = PreviousButtonBehavior.DEFAULT,
     val swipeToQueueAction: SwipeToQueueAction = SwipeToQueueAction.DEFAULT,
+    val songTapAction: SongTapAction = SongTapAction.DEFAULT,
     val hapticsEnabled: Boolean = true,
     val immersiveLyricsEnabled: Boolean = false,
     val immersiveLyricsTimeout: Long = 4000L,
@@ -522,6 +524,12 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             userPreferencesRepository.swipeToQueueActionFlow.collect { action ->
                 _uiState.update { it.copy(swipeToQueueAction = action) }
+            }
+        }
+
+        viewModelScope.launch {
+            userPreferencesRepository.songTapActionFlow.collect { action ->
+                _uiState.update { it.copy(songTapAction = action) }
             }
         }
 
@@ -1131,6 +1139,12 @@ class SettingsViewModel @Inject constructor(
     fun setSwipeToQueueAction(action: SwipeToQueueAction) {
         viewModelScope.launch {
             userPreferencesRepository.setSwipeToQueueAction(action)
+        }
+    }
+
+    fun setSongTapAction(action: SongTapAction) {
+        viewModelScope.launch {
+            userPreferencesRepository.setSongTapAction(action)
         }
     }
 

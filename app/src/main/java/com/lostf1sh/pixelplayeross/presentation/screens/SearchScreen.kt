@@ -1217,7 +1217,7 @@ fun SearchResultsList(
             } else {
                 listOf(song)
             }
-            playerViewModel.showAndPlaySong(song, playbackQueue, searchQueueName)
+            playerViewModel.onSongListTap(song, playbackQueue, searchQueueName)
             onItemSelected()
         }
     }

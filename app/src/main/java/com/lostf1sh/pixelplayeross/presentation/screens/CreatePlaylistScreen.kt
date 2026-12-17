@@ -35,6 +35,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -1671,7 +1673,13 @@ fun CustomCoverColorDialog(
     }
 
     Dialog(onDismissRequest = onDismiss) {
-        ElevatedCard(shape = RoundedCornerShape(28.dp)) {
+        // Bounded by the window so short/landscape windows scroll the body
+        // instead of pushing Done off-screen; actions stay pinned below.
+        BoxWithConstraints {
+            ElevatedCard(
+                shape = RoundedCornerShape(28.dp),
+                modifier = Modifier.heightIn(max = maxHeight * 0.92f)
+            ) {
             Column(
                 modifier = Modifier.padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -1680,6 +1688,12 @@ fun CustomCoverColorDialog(
                     text = stringResource(R.string.presentation_batch_f_custom_color),
                     style = MaterialTheme.typography.titleLarge
                 )
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1733,7 +1747,7 @@ fun CustomCoverColorDialog(
                                 hexError = false
                             } else hexError = true
                         } else {
-                            hexError = hexText.isNotEmpty()
+                            hexError = true // incomplete (including blank) until 6 hex digits
                         }
                     },
                     label = { Text(stringResource(R.string.presentation_batch_f_custom_color_hex)) },
@@ -1742,6 +1756,7 @@ fun CustomCoverColorDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
@@ -1757,6 +1772,7 @@ fun CustomCoverColorDialog(
                         Text(stringResource(R.string.presentation_batch_f_done))
                     }
                 }
+            }
             }
         }
     }

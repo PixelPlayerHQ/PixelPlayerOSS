@@ -72,7 +72,7 @@ class NlpPlaylistGenerator @Inject constructor(
         maxLength: Int = DEFAULT_MAX_LENGTH,
     ): List<Song> = withContext(Dispatchers.Default) {
         generationMutex.withLock {
-            val songs = musicRepository.getAllSongsOnce()
+            val songs = mixPreferences.mixExclusions().filter(musicRepository.getAllSongsOnce())
             if (songs.isEmpty()) return@withLock emptyList()
 
             val index = getOrBuildIndex(songs)
@@ -125,7 +125,8 @@ class NlpPlaylistGenerator @Inject constructor(
      * request that matches without it still matches with it.
      */
     suspend fun createMixProbe(songs: List<Song>): MixProbe = withContext(Dispatchers.Default) {
-        val index = if (songs.isEmpty()) null else getOrBuildIndex(songs)
+        val eligible = mixPreferences.mixExclusions().filter(songs)
+        val index = if (eligible.isEmpty()) null else getOrBuildIndex(eligible)
         MixProbe(index, loadEngagements(), conceptTableLoader.load())
     }
 

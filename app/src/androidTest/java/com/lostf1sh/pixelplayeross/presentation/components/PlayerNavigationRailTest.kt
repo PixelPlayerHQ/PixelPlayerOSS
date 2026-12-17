@@ -4,11 +4,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.lostf1sh.pixelplayeross.MainNavItems
+import com.lostf1sh.pixelplayeross.R
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,5 +45,14 @@ class PlayerNavigationRailTest {
             }
         }
         composeRule.waitForIdle()
+
+        // The last destination starts clipped in the short box; scrolling
+        // the rail must bring it fully into view (not just avoid crashing).
+        val lastLabel = InstrumentationRegistry.getInstrumentation()
+            .targetContext.getString(R.string.tab_library)
+        composeRule.onNode(hasScrollAction())
+            .performScrollToNode(hasText(lastLabel))
+        composeRule.waitForIdle()
+        composeRule.onNode(hasText(lastLabel)).assertIsDisplayed()
     }
 }

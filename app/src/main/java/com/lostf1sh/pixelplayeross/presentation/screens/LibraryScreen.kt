@@ -2295,12 +2295,20 @@ private fun LibraryInlineSyncIndicator(
     visible: Boolean,
     syncManager: com.lostf1sh.pixelplayeross.data.worker.SyncManager
 ) {
-    // Fixed-height slot: the space is reserved whether or not sync is running,
-    // and only the contents fade, so the list below never shifts.
+    // Reserved slot: height follows the scaled label so large fonts cannot
+    // squeeze out the progress bar. The space is reserved whether or not
+    // sync is running, and only the contents fade, so the list never shifts.
+    val labelStyle = MaterialTheme.typography.labelSmall
+    val density = LocalDensity.current
+    val labelHeight = with(density) {
+        maxOf(labelStyle.fontSize, labelStyle.lineHeight).toDp()
+    }
+    // vertical padding (6+6) + gap (4) + progress bar (4)
+    val reservedHeight = labelHeight + 20.dp
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(36.dp)
+            .height(reservedHeight)
     ) {
         AnimatedVisibility(
             visible = visible,

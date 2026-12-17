@@ -1085,7 +1085,10 @@ fun SettingsCategoryScreen(
                                         if (value <= 0f) {
                                             playPauseFadeDisabledLabel
                                         } else {
-                                            "${value.toInt()} ms"
+                                            context.getString(
+                                                R.string.setcat_play_pause_fade_duration_value,
+                                                value.toInt()
+                                            )
                                         }
                                     },
                                     modifier = Modifier.settingHighlight(

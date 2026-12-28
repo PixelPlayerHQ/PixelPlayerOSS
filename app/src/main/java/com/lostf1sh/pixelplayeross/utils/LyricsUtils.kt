@@ -52,6 +52,7 @@ import timber.log.Timber
 
 import java.text.Normalizer
 import java.util.Locale
+import java.util.regex.Matcher
 import java.util.regex.Pattern
 import kotlin.math.PI
 import kotlin.math.max
@@ -640,11 +641,11 @@ private fun String.capitalizeFirstLetter(): String {
 
 object LyricsUtils {
 
-    private val LRC_LINE_REGEX = Pattern.compile("^\\[(\\d{2}):(\\d{2})[.:](\\d{2,3})](.*)$")
-    private val LRC_WORD_REGEX = Pattern.compile("<(\\d{2}):(\\d{2})[.:](\\d{2,3})>([^<]*)")
-    private val LRC_WORD_TAG_REGEX = Regex("<\\d{2}:\\d{2}[.:]\\d{2,3}>")
-    private val LRC_WORD_SPLIT_REGEX = Regex("(?=<\\d{2}:\\d{2}[.:]\\d{2,3}>)")
-    private val LRC_TIMESTAMP_TAG_REGEX = Regex("\\[\\d{1,2}:\\d{2}(?:[.:]\\d{1,3})?]")
+    private val LRC_LINE_REGEX = Pattern.compile("^\\[(?:(\\d+):)?(\\d+):(\\d{2})[.:](\\d{2,3})](.*)$")
+    private val LRC_WORD_REGEX = Pattern.compile("<(?:(\\d+):)?(\\d+):(\\d{2})[.:](\\d{2,3})>([^<]*)")
+    private val LRC_WORD_TAG_REGEX = Regex("<(?:\\d+:)?\\d+:\\d{2}[.:]\\d{2,3}>")
+    private val LRC_WORD_SPLIT_REGEX = Regex("(?=<(?:\\d+:)?\\d+:\\d{2}[.:]\\d{2,3}>)")
+    private val LRC_TIMESTAMP_TAG_REGEX = Regex("\\[(?:\\d+:)?\\d+:\\d{2}(?:[.:]\\d{1,3})?]")
     private val TRANSLATION_CREDIT_REGEX = Regex("^\\s*by\\s*[:：].+", RegexOption.IGNORE_CASE)
     private val LRC_METADATA_PATTERN = Pattern.compile("^\\[[a-zA-Z]+:.*]$")
 
@@ -656,7 +657,7 @@ object LyricsUtils {
 
     // Enhanced-LRC singer prefix, before or right after the first word tag: "v1: Hi", "<00:01.00>v2:Hi".
     private val LRC_VOICE_PREFIX_REGEX = Regex(
-        "^(<\\d{2}:\\d{2}[.:]\\d{2,3}>)?\\s*v(\\d{1,4})\\s*:\\s*",
+        "^(<(?:\\d+:)?\\d+:\\d{2}[.:]\\d{2,3}>)?\\s*v(\\d{1,4})\\s*:\\s*",
         RegexOption.IGNORE_CASE
     )
 
@@ -745,14 +746,9 @@ object LyricsUtils {
             val lineMatcher = LRC_LINE_REGEX.matcher(line)
             if (lineMatcher.matches()) {
                 isSynced = true
-                val minutes = lineMatcher.group(1)?.toLong() ?: 0
-                val seconds = lineMatcher.group(2)?.toLong() ?: 0
-                val fraction = lineMatcher.group(3)?.toLong() ?: 0
-                val textWithTags = stripFormatCharacters(lineMatcher.group(4)?.trim() ?: "")
+                val lineTimestamp = parseLrcTimestampMs(lineMatcher)
+                val textWithTags = stripFormatCharacters(lineMatcher.group(5)?.trim() ?: "")
                 val (voice, text) = splitVoicePrefix(stripLrcTimestamps(textWithTags))
-
-                val millis = if (lineMatcher.group(3)?.length == 2) fraction * 10 else fraction
-                val lineTimestamp = minutes * 60 * 1000 + seconds * 1000 + millis
 
                 val syncedLine = if (text.contains(LRC_WORD_TAG_REGEX)) {
                     val words = parseTimedWords(text, lineTimestamp)
@@ -815,6 +811,17 @@ object LyricsUtils {
         }
     }
 
+    /** Computes the timestamp in milliseconds from an [LRC_LINE_REGEX] or [LRC_WORD_REGEX] matcher. */
+    private fun parseLrcTimestampMs(matcher: Matcher): Long {
+        val hours = matcher.group(1)?.toLong() ?: 0L
+        val minutes = matcher.group(2)?.toLong() ?: 0L
+        val seconds = matcher.group(3)?.toLong() ?: 0L
+        val fractionGroup = matcher.group(4)
+        val fraction = fractionGroup?.toLong() ?: 0L
+        val millis = if (fractionGroup?.length == 2) fraction * 10 else fraction
+        return hours * 3_600_000L + minutes * 60_000L + seconds * 1_000L + millis
+    }
+
     /** Splits a leading `vN:` singer prefix off a line body, keeping a word tag that came before it. */
     private fun splitVoicePrefix(text: String): Pair<Int?, String> {
         val match = LRC_VOICE_PREFIX_REGEX.find(text) ?: return null to text
@@ -835,10 +842,7 @@ object LyricsUtils {
             if (part.isEmpty()) continue
             val wordMatcher = LRC_WORD_REGEX.matcher(part)
             if (wordMatcher.find()) {
-                val wordMinutes = wordMatcher.group(1)?.toLong() ?: 0
-                val wordSeconds = wordMatcher.group(2)?.toLong() ?: 0
-                val wordFraction = wordMatcher.group(3)?.toLong() ?: 0
-                val wordText = stripFormatCharacters(wordMatcher.group(4) ?: "")
+                val wordText = stripFormatCharacters(wordMatcher.group(5) ?: "")
                 val timedWordTextRaw = wordText
                     .substringBefore('\n')
                     .substringBefore('\r')
@@ -855,8 +859,7 @@ object LyricsUtils {
                 } else {
                     endsWithWhitespace
                 }
-                val wordMillis = if (wordMatcher.group(3)?.length == 2) wordFraction * 10 else wordFraction
-                val wordTimestamp = (wordMinutes * 60 * 1000 + wordSeconds * 1000 + wordMillis).toInt()
+                val wordTimestamp = parseLrcTimestampMs(wordMatcher).toInt()
                 if (timedWordText.isEmpty()) {
                     words.endLastSyllableAt(wordTimestamp)
                 } else {

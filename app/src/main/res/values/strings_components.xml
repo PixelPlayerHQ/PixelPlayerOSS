@@ -43,6 +43,7 @@
     <string name="error_name_empty">Name cannot be empty</string>
     <string name="action_save">Save</string>
     <string name="equalizer_action_save_new">Save New</string>
+    <string name="equalizer_flat_hint">Flat — the sound is unchanged until you move a band or pick a preset.</string>
     <string name="action_rename">Rename</string>
 
     <string name="song_field_title">Title</string>

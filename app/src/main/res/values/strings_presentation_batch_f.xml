@@ -140,4 +140,10 @@
     <string name="presentation_batch_f_unknown_short">\?</string>
 
     <string name="presentation_batch_f_done">Done</string>
+    <string name="presentation_batch_f_custom_color">Custom color</string>
+    <string name="presentation_batch_f_custom_color_hue">Hue</string>
+    <string name="presentation_batch_f_custom_color_saturation">Saturation</string>
+    <string name="presentation_batch_f_custom_color_brightness">Brightness</string>
+    <string name="presentation_batch_f_custom_color_hex">Hex</string>
+    <string name="presentation_batch_f_custom_color_cancel">Cancel</string>
 </resources>

@@ -1,10 +1,10 @@
 package com.lostf1sh.pixelplayeross.utils
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 class LyricsUtilsTest {
 
@@ -485,5 +485,43 @@ class LyricsUtilsTest {
             "[00:10.00]Hello world\n[00:10.00]你好世界\n[00:10.00]by: translator",
             lrc
         )
+    }
+
+    @Test
+    fun parseLyrics_supportsHourTimestampsForLinesAndInlineTags() {
+        val lrc = """
+            [00:59:58.50]Almost an hour
+            [1:02:03.45]One hour in
+            [02:03:04.567][10:11:12.00]Two hours in
+            [01:02:03.45]一小时后
+        """.trimIndent()
+
+        val synced = requireNotNull(LyricsUtils.parseLyrics(lrc).synced)
+
+        assertEquals(3, synced.size)
+        assertEquals(3_598_500, synced[0].time)
+        assertEquals("Almost an hour", synced[0].line)
+        assertEquals(3_723_450, synced[1].time)
+        assertEquals("One hour in", synced[1].line)
+        assertEquals("一小时后", synced[1].translation)
+        assertEquals(7_384_567, synced[2].time)
+        assertEquals("Two hours in", synced[2].line)
+    }
+
+    @Test
+    fun parseLyrics_wordByWord_supportsHourTimestampsAndVoicePrefix() {
+        val lrc = "[1:05:10.00]<1:05:10.00>v2:Hello <1:05:10.50>world<1:05:11.250>"
+
+        val synced = requireNotNull(LyricsUtils.parseLyrics(lrc).synced)
+        val first = synced.single()
+        val words = requireNotNull(first.words)
+
+        assertEquals(3_910_000, first.time)
+        assertEquals(2, first.voice)
+        assertEquals("Hello world", first.line)
+        assertEquals(listOf("Hello", "world"), words.map { it.word })
+        assertEquals(listOf(3_910_000, 3_910_500), words.map { it.time })
+        assertEquals(3_911_250, words.last().endTime)
+        assertEquals(listOf(true, true), words.map { it.startsNewWord })
     }
 }

@@ -142,6 +142,16 @@
     <string name="setcat_haptic_feedback_title">Retroalimentación háptica</string>
     <string name="setcat_haptics">Vibración</string>
     <string name="setcat_headphones">Auriculares</string>
+    <string name="setcat_bluetooth_autoplay_title">Reproducción automática por Bluetooth</string>
+    <string name="setcat_bluetooth_autoplay_subtitle">Empieza a reproducir música cuando se conecta un dispositivo de audio Bluetooth.</string>
+    <string name="setcat_bluetooth_autoplay_source_title">Qué reproducir al conectar Bluetooth</string>
+    <string name="setcat_bluetooth_autoplay_source_dialog_title">Qué reproducir al conectar</string>
+    <string name="setcat_bluetooth_autoplay_source_last">Reanudar la última cola</string>
+    <string name="setcat_bluetooth_autoplay_source_shuffle">Mezclar todas las canciones</string>
+    <string name="setcat_bluetooth_autoplay_source_missing">Playlist no disponible (reanuda la última cola)</string>
+    <string name="setcat_qs_tile_section">Tile de Ajustes rápidos</string>
+    <string name="setcat_qs_tile_source_title">Qué reproduce el tile "Reproducir música"</string>
+    <string name="setcat_qs_tile_hint">Añade el tile "Reproducir música" desde el menú de edición de Ajustes rápidos. Tócalo para reproducir y vuelve a tocarlo para pausar.</string>
     <string name="setcat_headphones_resume_subtitle">Si la reproducción se pausó al quitar los auriculares, reanudar al volver a conectarlos.</string>
     <string name="setcat_headphones_resume_title">Reanudar al reconectar auriculares</string>
     <string name="setcat_home_collage">Collage de inicio</string>

@@ -103,6 +103,7 @@
     <string name="shortcut_playlist_short">Playlist</string>
 
     <string name="tile_shuffle_all">Shuffle All</string>
+    <string name="tile_play_music">Play music</string>
     <string name="tile_last_playlist">Last Playlist</string>
     <string name="tile_last_playlist_unavailable">No playlist available to open</string>
 

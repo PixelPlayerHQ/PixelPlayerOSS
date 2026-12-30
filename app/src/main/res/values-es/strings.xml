@@ -222,6 +222,7 @@
     <string name="tile_last_playlist">Última lista</string>
     <string name="tile_last_playlist_unavailable">No hay ninguna lista disponible para abrir</string>
     <string name="tile_shuffle_all">Reproducción aleatoria</string>
+    <string name="tile_play_music">Reproducir música</string>
     <string name="ui_format_percent_d">%1$d%%</string>
     <string name="unknown_album">Álbum desconocido</string>
     <string name="unknown_artist">Artista desconocido</string>

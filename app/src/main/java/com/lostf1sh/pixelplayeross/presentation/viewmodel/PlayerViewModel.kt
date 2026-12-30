@@ -60,6 +60,7 @@ import com.lostf1sh.pixelplayeross.data.preferences.UserPreferencesRepository
 import com.lostf1sh.pixelplayeross.data.preferences.AlbumArtQuality
 import com.lostf1sh.pixelplayeross.data.preferences.ThemePreference
 import com.lostf1sh.pixelplayeross.data.preferences.restartsAtPosition
+import com.lostf1sh.pixelplayeross.data.preferences.SongTapAction
 import com.lostf1sh.pixelplayeross.data.preferences.SwipeToQueueAction
 import com.lostf1sh.pixelplayeross.data.repository.LyricsSearchResult
 import com.lostf1sh.pixelplayeross.data.repository.MusicRepository
@@ -461,6 +462,20 @@ class PlayerViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = SwipeToQueueAction.OFF
         )
+
+    // Eagerly: the tap decision reads this value synchronously, with no UI subscriber guaranteed.
+    val songTapAction: StateFlow<SongTapAction> = userPreferencesRepository.songTapActionFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = SongTapAction.DEFAULT
+        )
+
+    /** A list tap waiting for the user to pick Play now / Play next / Add to queue (ASK setting). */
+    data class PendingSongTap(val song: Song, val playNow: () -> Unit)
+
+    private val _pendingSongTap = MutableStateFlow<PendingSongTap?>(null)
+    val pendingSongTap: StateFlow<PendingSongTap?> = _pendingSongTap.asStateFlow()
 
     val navBarCompactMode: StateFlow<Boolean> = userPreferencesRepository.navBarCompactModeFlow
         .stateIn(
@@ -3368,6 +3383,100 @@ class PlayerViewModel @Inject constructor(
                 sendToast(context.getString(R.string.toast_playing_next))
             }
         }
+    }
+
+    /**
+     * Entry point for tapping a song in a list. When another song is loaded
+     * (playing or paused) the Song tap action setting decides; otherwise, and
+     * when tapping the current song, [playNow] runs exactly as before.
+     * Play all/Shuffle, the song menu Play button and the player queue do not
+     * come through here and stay unchanged.
+     */
+    private fun handleSongListTap(song: Song, playNow: () -> Unit) {
+        val currentSong = stablePlayerState.value.currentSong
+        // A finished or idle queue still reports its last song as current, but
+        // there is no session left to protect: play the tap as before.
+        val playbackState = mediaController?.playbackState
+        val hasSession = playbackState != null &&
+            playbackState != Player.STATE_ENDED &&
+            playbackState != Player.STATE_IDLE
+        if (currentSong == null || currentSong.id == song.id || !hasSession) {
+            playNow()
+            return
+        }
+        when (songTapAction.value) {
+            SongTapAction.PLAY_NOW -> playNow()
+            SongTapAction.PLAY_NEXT -> {
+                addSongNextToQueue(song)
+                sendToast(context.getString(R.string.toast_playing_next))
+            }
+            SongTapAction.ADD_TO_QUEUE -> {
+                addSongToQueue(song)
+                sendToast(context.getString(R.string.toast_added_to_queue))
+            }
+            SongTapAction.ASK -> _pendingSongTap.value = PendingSongTap(song, playNow)
+        }
+    }
+
+    fun onSongListTap(
+        song: Song,
+        contextSongs: List<Song>,
+        queueName: String = "Current Context",
+        isVoluntaryPlay: Boolean = true,
+        playlistId: String? = null
+    ) {
+        handleSongListTap(song) {
+            showAndPlaySong(song, contextSongs, queueName, isVoluntaryPlay, playlistId = playlistId)
+        }
+    }
+
+    /** Library list tap: decides before the full queue is built asynchronously. */
+    fun onSongListTapFromLibrary(
+        song: Song,
+        queueName: String = context.getString(R.string.tab_library),
+        isVoluntaryPlay: Boolean = true
+    ) {
+        handleSongListTap(song) { showAndPlaySongFromLibrary(song, queueName, isVoluntaryPlay) }
+    }
+
+    /** Favorites list tap: decides before the full queue is built asynchronously. */
+    fun onSongListTapFromFavorites(
+        song: Song,
+        queueName: String = context.getString(R.string.queue_name_liked_songs),
+        isVoluntaryPlay: Boolean = true
+    ) {
+        handleSongListTap(song) { showAndPlaySongFromFavorites(song, queueName, isVoluntaryPlay) }
+    }
+
+    /** List tap on surfaces that call [playSongs] directly (Playlist, Recently Played, Home). */
+    fun onSongListTapPlaySongs(
+        songsToPlay: List<Song>,
+        startSong: Song,
+        queueName: String = "None",
+        playlistId: String? = null
+    ) {
+        handleSongListTap(startSong) { playSongs(songsToPlay, startSong, queueName, playlistId) }
+    }
+
+    fun resolvePendingSongTap(action: SongTapAction) {
+        val pending = _pendingSongTap.value ?: return
+        _pendingSongTap.value = null
+        when (action) {
+            SongTapAction.PLAY_NOW -> pending.playNow()
+            SongTapAction.PLAY_NEXT -> {
+                addSongNextToQueue(pending.song)
+                sendToast(context.getString(R.string.toast_playing_next))
+            }
+            SongTapAction.ADD_TO_QUEUE -> {
+                addSongToQueue(pending.song)
+                sendToast(context.getString(R.string.toast_added_to_queue))
+            }
+            SongTapAction.ASK -> Unit
+        }
+    }
+
+    fun dismissPendingSongTap() {
+        _pendingSongTap.value = null
     }
 
     fun addSongToQueue(song: Song) {

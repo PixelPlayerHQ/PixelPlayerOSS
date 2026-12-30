@@ -1,0 +1,28 @@
+package com.lostf1sh.pixelplayeross.data.preferences
+
+/**
+ * What tapping a song in a list does while a different song is the current
+ * one (playing or paused with a session). Tapping the current song, Play
+ * all / Shuffle and the Play action in the song menu are not affected.
+ */
+enum class SongTapAction(val storageKey: String) {
+
+    /** Replace the queue and play the tapped song, as before this setting. */
+    PLAY_NOW("play_now"),
+
+    /** Insert the song right after the one playing. */
+    PLAY_NEXT("play_next"),
+
+    /** Append the song to the end of the queue. */
+    ADD_TO_QUEUE("add_to_queue"),
+
+    /** Ask each time with a sheet offering the three actions above. */
+    ASK("ask");
+
+    companion object {
+        val DEFAULT = PLAY_NOW
+
+        fun fromStorageKey(value: String?): SongTapAction =
+            entries.firstOrNull { it.storageKey == value } ?: DEFAULT
+    }
+}

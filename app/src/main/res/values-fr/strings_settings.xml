@@ -368,4 +368,9 @@
     <string name="playback_speed_custom_supporting">De %1$s× à %2$s×, deux décimales maximum</string>
     <string name="playback_speed_custom_error">Saisissez une vitesse comprise entre %1$s× et %2$s×</string>
     <string name="playback_speed_multiplier_suffix">×</string>
+    <string name="migration_title">PixelPlayerOSS rejoint PixelPlayer</string>
+    <string name="migration_body">PixelPlayerOSS fusionne avec l\'application principale PixelPlayer, où paraîtront les nouveautés et les corrections. PixelPlayer s\'installe comme une application distincte : vos données ne sont donc pas transférées automatiquement.</string>
+    <string name="migration_step_install">2. Installez PixelPlayer 1.0.0 ou une version ultérieure depuis GitHub.</string>
+    <string name="migration_action_releases">Ouvrir les versions GitHub</string>
+    <string name="migration_step_restore">3. Restaurez la sauvegarde dans PixelPlayer, puis reconnectez-vous à vos serveurs. Gardez cette application jusqu\'à ce que vous ayez vérifié que tout est là.</string>
 </resources>

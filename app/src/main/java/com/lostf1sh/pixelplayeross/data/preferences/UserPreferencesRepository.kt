@@ -115,7 +115,8 @@ constructor(
         // restoring them onto the other channel's install would offer a cross-signed update.
         PreferencesKeys.UPDATE_CHANNEL.name,
         PreferencesKeys.UPDATE_AUTO_CHECK.name,
-        PreferencesKeys.UPDATE_LAST_NOTIFIED_VERSION.name
+        PreferencesKeys.UPDATE_LAST_NOTIFIED_VERSION.name,
+        PreferencesKeys.MIGRATION_NOTICE_SHOWN.name
     )
 
     private object PreferencesKeys {
@@ -296,6 +297,7 @@ constructor(
         val UPDATE_CHANNEL = stringPreferencesKey("update_channel")
         val UPDATE_AUTO_CHECK = booleanPreferencesKey("update_auto_check")
         val UPDATE_LAST_NOTIFIED_VERSION = stringPreferencesKey("update_last_notified_version")
+        val MIGRATION_NOTICE_SHOWN = booleanPreferencesKey("migration_notice_shown")
     }
 
     /** Null until the user picks a channel; the updater then follows the installed build. */
@@ -321,6 +323,14 @@ constructor(
 
     suspend fun setLastNotifiedUpdateVersion(version: String) {
         dataStore.edit { preferences -> preferences[PreferencesKeys.UPDATE_LAST_NOTIFIED_VERSION] = version }
+    }
+
+    val migrationNoticeShownFlow: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[PreferencesKeys.MIGRATION_NOTICE_SHOWN] ?: false
+    }
+
+    suspend fun setMigrationNoticeShown() {
+        dataStore.edit { preferences -> preferences[PreferencesKeys.MIGRATION_NOTICE_SHOWN] = true }
     }
 
     val appRebrandDialogShownFlow: Flow<Boolean> =

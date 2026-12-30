@@ -4,6 +4,32 @@ All notable changes to PixelPlayerOSS will be documented in this file.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-30
+
+PixelPlayerOSS is moving to the main [PixelPlayer](https://github.com/PixelPlayerHQ/PixelPlayer) app.
+
+### Added
+- A notice, shown once after updating and kept on the Updates screen, that explains the move to PixelPlayer: back up, install PixelPlayer from GitHub, and restore the backup there.
+- A yearly listening recap, opened from Stats or a seasonal Home card.
+- A Genres tab in the library, with multi-genre tags split into separate genres.
+- A Recently Added section on Home.
+- Word-by-word synced lyrics with a sweeping highlight, a duet layout, and background vocals.
+- An experimental bit-perfect USB output mode.
+- Two-way Jellyfin favourites sync.
+- Queue whole cloud libraries for download and export offline copies.
+- Drag to select songs after a long press in the library, genre lists, and search.
+- Separate sorting for songs inside folders, sorting by date modified and filename, and a secondary song order.
+- Opt-in grouping of local albums by title.
+- System font and interface scale settings, and a setting for what the previous button does.
+- A two-pane layout for foldables.
+- Vietnamese, Czech, Slovak, and Brazilian Portuguese translations.
+
+### Changed
+- The equalizer now runs as a software DSP inside the player instead of Android's audio effects.
+- Player buttons respond to taps without waiting for the player.
+- The Daily Mix is generated at most once a day and changes from day to day.
+- Home no longer starts a full Jellyfin sync on every launch.
+
 ### Fixed
 - Navidrome/Subsonic (including Gonic) and Jellyfin covers no longer hold up other artwork while a slow server answers. A cover download kept one of the threads that decode every image in the app until the server replied, even after its list item had scrolled away, so a burst of slow covers left the rest of the library on placeholders. Downloads now run off those threads and stop as soon as their cover leaves the screen, and a cover shown in several places at once is downloaded once instead of once per place ([#118](https://github.com/PixelPlayerHQ/PixelPlayerOSS/issues/118)).
 

@@ -410,4 +410,9 @@
     <string name="updates_notification_text">PixelPlayerOSS %1$s is ready to install.</string>
     <string name="updates_notification_confirm_title">Finish updating PixelPlayerOSS</string>
     <string name="updates_notification_confirm_text">Tap to confirm the installation.</string>
+    <string name="migration_title">PixelPlayerOSS is moving to PixelPlayer</string>
+    <string name="migration_body">PixelPlayerOSS is merging into the main PixelPlayer app, and new features and fixes will be released there. PixelPlayer installs as a separate app, so your data doesn\'t move on its own.</string>
+    <string name="migration_step_install">2. Install PixelPlayer 1.0.0 or newer from GitHub.</string>
+    <string name="migration_action_releases">Open GitHub releases</string>
+    <string name="migration_step_restore">3. Restore the backup in PixelPlayer, then sign in to your servers again. Keep this app until you\'ve checked that everything is there.</string>
 </resources>

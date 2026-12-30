@@ -20,7 +20,7 @@ import javax.inject.Inject
 class MainViewModel @Inject constructor(
     private val syncManager: SyncManager,
     musicRepository: MusicRepository,
-    userPreferencesRepository: UserPreferencesRepository
+    private val userPreferencesRepository: UserPreferencesRepository
 ) : ViewModel() {
 
     val isSetupComplete: StateFlow<Boolean?> = userPreferencesRepository.initialSetupDoneFlow
@@ -29,6 +29,14 @@ class MainViewModel @Inject constructor(
             scope = viewModelScope,
             started = SharingStarted.Eagerly,
             initialValue = null
+        )
+
+    val showMigrationNotice: StateFlow<Boolean> = userPreferencesRepository.migrationNoticeShownFlow
+        .map { !it }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = false
         )
 
     val hasCompletedInitialSync: StateFlow<Boolean> = userPreferencesRepository.lastSyncTimestampFlow
@@ -90,6 +98,10 @@ class MainViewModel @Inject constructor(
                 syncManager.sync()
             }
         }
+    }
+
+    fun dismissMigrationNotice() {
+        viewModelScope.launch { userPreferencesRepository.setMigrationNoticeShown() }
     }
 
     /** Re-runs the library sync after a failure (e.g. from a retry affordance). */

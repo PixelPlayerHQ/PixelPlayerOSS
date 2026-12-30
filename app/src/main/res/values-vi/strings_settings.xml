@@ -368,4 +368,9 @@
     <string name="updates_notification_text">Phiên bản %1$s đã sẵn sàng để cài đặt.</string>
     <string name="updates_notification_confirm_title">Cập nhật ứng dụng?</string>
     <string name="updates_notification_confirm_text">Cài đặt phiên bản mới ngay bây giờ?</string>
+    <string name="migration_title">PixelPlayerOSS chuyển sang PixelPlayer</string>
+    <string name="migration_body">PixelPlayerOSS đang hợp nhất vào ứng dụng PixelPlayer chính. Tính năng mới và bản sửa lỗi sẽ được phát hành ở đó. PixelPlayer được cài đặt như một ứng dụng riêng, nên dữ liệu của bạn không tự chuyển sang.</string>
+    <string name="migration_step_install">2. Cài đặt PixelPlayer 1.0.0 trở lên từ GitHub.</string>
+    <string name="migration_action_releases">Mở bản phát hành trên GitHub</string>
+    <string name="migration_step_restore">3. Khôi phục bản sao lưu trong PixelPlayer, rồi đăng nhập lại vào máy chủ của bạn. Hãy giữ ứng dụng này cho đến khi bạn kiểm tra rằng mọi thứ đã đầy đủ.</string>
 </resources>

@@ -370,6 +370,7 @@
     <string name="playback_speed_multiplier_suffix">×</string>
     <string name="migration_title">PixelPlayerOSS flytter til PixelPlayer</string>
     <string name="migration_body">PixelPlayerOSS slås sammen med hovedappen PixelPlayer, og nye funksjoner og feilrettinger kommer der. PixelPlayer installeres som en egen app, så dataene dine flyttes ikke av seg selv.</string>
+    <string name="migration_action_steps">Slik bytter du</string>
     <string name="migration_step_install">2. Installer PixelPlayer 1.0.0 eller nyere fra GitHub.</string>
     <string name="migration_action_releases">Åpne GitHub-utgivelser</string>
     <string name="migration_step_restore">3. Gjenopprett sikkerhetskopien i PixelPlayer, og logg på serverne dine igjen. Behold denne appen til du har sjekket at alt er på plass.</string>

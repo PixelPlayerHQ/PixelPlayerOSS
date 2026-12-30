@@ -77,7 +77,7 @@ fun MigrationCard(onShowSteps: () -> Unit) {
             )
             Text(text = stringResource(R.string.migration_body), style = MaterialTheme.typography.bodyMedium)
             Button(onClick = onShowSteps, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.updates_action_switch))
+                Text(stringResource(R.string.migration_action_steps))
             }
         }
     }

@@ -371,6 +371,7 @@
     <string name="updates_notification_confirm_text">Klepnutím potvrďte instalaci.</string>
     <string name="migration_title">PixelPlayerOSS se přesouvá do PixelPlayeru</string>
     <string name="migration_body">PixelPlayerOSS se slučuje s hlavní aplikací PixelPlayer. Nové funkce a opravy budou vycházet tam. PixelPlayer se instaluje jako samostatná aplikace, takže se vaše data nepřenesou sama.</string>
+    <string name="migration_action_steps">Jak přejít</string>
     <string name="migration_step_install">2. Nainstalujte z GitHubu PixelPlayer 1.0.0 nebo novější.</string>
     <string name="migration_action_releases">Otevřít vydání na GitHubu</string>
     <string name="migration_step_restore">3. Obnovte zálohu v PixelPlayeru a znovu se přihlaste ke svým serverům. Tuto aplikaci si ponechte, dokud neověříte, že je vše na místě.</string>

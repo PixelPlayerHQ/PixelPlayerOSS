@@ -370,6 +370,7 @@
     <string name="playback_speed_multiplier_suffix">×</string>
     <string name="migration_title">PixelPlayerOSS переходит в PixelPlayer</string>
     <string name="migration_body">PixelPlayerOSS объединяется с основным приложением PixelPlayer. Новые функции и исправления будут выходить там. PixelPlayer устанавливается как отдельное приложение, поэтому данные не перенесутся сами.</string>
+    <string name="migration_action_steps">Как перейти</string>
     <string name="migration_step_install">2. Установите PixelPlayer 1.0.0 или новее с GitHub.</string>
     <string name="migration_action_releases">Открыть релизы на GitHub</string>
     <string name="migration_step_restore">3. Восстановите копию в PixelPlayer и снова войдите на свои серверы. Не удаляйте это приложение, пока не убедитесь, что всё на месте.</string>

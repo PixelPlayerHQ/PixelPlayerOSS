@@ -1532,8 +1532,11 @@ constructor(
     }
 
     companion object {
-        /** Default character delimiters for splitting multi-artist tags */
-        val DEFAULT_ARTIST_DELIMITERS = listOf("/", ";", ",", "+", "&")
+        /**
+         * Default character delimiters for splitting multi-artist tags. "•" is Navidrome's
+         * default artist joiner.
+         */
+        val DEFAULT_ARTIST_DELIMITERS = listOf("/", ";", ",", "+", "&", "•")
         /** Default word-based delimiters (matched case-insensitively with whitespace boundaries) */
         val DEFAULT_ARTIST_WORD_DELIMITERS = listOf("featuring", "feat.", "feat", "ft.", "ft", "vs.", "vs", "versus", "with", "prod.", "prod")
         const val DEFAULT_ALBUM_ART_CACHE_LIMIT_MB = 200

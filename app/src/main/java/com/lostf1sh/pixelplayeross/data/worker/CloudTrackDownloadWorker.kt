@@ -42,6 +42,7 @@ class CloudTrackDownloadWorker @AssistedInject constructor(
     private val navidromeRepository: NavidromeRepository,
     private val jellyfinRepository: JellyfinRepository,
     private val exports: CloudDownloadExports,
+    private val cloudOfflineRepository: CloudOfflineRepository,
     baseOkHttpClient: OkHttpClient
 ) : CoroutineWorker(appContext, workerParams) {
     private val client = baseOkHttpClient.newBuilder()
@@ -49,7 +50,18 @@ class CloudTrackDownloadWorker @AssistedInject constructor(
         .writeTimeout(30, TimeUnit.SECONDS)
         .build()
 
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+    override suspend fun doWork(): Result {
+        val result = download()
+        // Retry reschedules the same track; filling its slot now would over-subscribe the queue.
+        if (result != Result.retry()) {
+            runCatching {
+                cloudOfflineRepository.schedulePendingDownloads(excludeWorkId = id)
+            }
+        }
+        return result
+    }
+
+    private suspend fun download(): Result = withContext(Dispatchers.IO) {
         val downloadId = inputData.getString(KEY_DOWNLOAD_ID)
             ?: return@withContext Result.failure()
         val attemptId = inputData.getString(KEY_ATTEMPT_ID)

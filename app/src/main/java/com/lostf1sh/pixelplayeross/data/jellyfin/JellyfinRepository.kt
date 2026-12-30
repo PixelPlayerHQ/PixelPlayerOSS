@@ -29,6 +29,7 @@ import com.lostf1sh.pixelplayeross.data.preferences.PlaylistPreferencesRepositor
 import com.lostf1sh.pixelplayeross.data.preferences.UserPreferencesRepository
 import com.lostf1sh.pixelplayeross.data.stream.BulkSyncResult
 import com.lostf1sh.pixelplayeross.data.stream.CloudMusicUtils
+import com.lostf1sh.pixelplayeross.data.worker.collectArtistNames
 import com.lostf1sh.pixelplayeross.utils.GenreParser
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -969,9 +970,11 @@ class JellyfinRepository @Inject constructor(
      */
     suspend fun syncUnifiedLibrarySongsFromJellyfinIfChanged() = songCacheMutex.withLock {
         val groupByAlbumArtist = userPreferencesRepository.groupByAlbumArtistFlow.first()
+        val artistSettings = readArtistParsingSettings()
         val currentState = unifiedJellyfinLibraryState(
             songCacheRevision = songCacheRevision,
             groupByAlbumArtist = groupByAlbumArtist,
+            artistSettings = artistSettings.stateValue(),
             appBuild = APP_BUILD,
             unifiedSongCount = musicDao.getJellyfinSongCount()
         )
@@ -986,21 +989,32 @@ class JellyfinRepository @Inject constructor(
         rebuildAndSaveState()
     }
 
+    private suspend fun readArtistParsingSettings() = ArtistParsingSettings(
+        delimiters = userPreferencesRepository.artistDelimitersFlow.first(),
+        wordDelimiters = userPreferencesRepository.artistWordDelimitersFlow.first(),
+        extractFromTitle = userPreferencesRepository.extractArtistsFromTitleFlow.first()
+    )
+
     private suspend fun rebuildAndSaveState() {
         // Under the lock no cache write is under way, so this revision describes the rows read.
         val revision = songCacheRevision
         val groupByAlbumArtist = userPreferencesRepository.groupByAlbumArtistFlow.first()
-        rebuildUnifiedLibrary(groupByAlbumArtist)
+        val artistSettings = readArtistParsingSettings()
+        rebuildUnifiedLibrary(groupByAlbumArtist, artistSettings)
         val state = unifiedJellyfinLibraryState(
             songCacheRevision = revision,
             groupByAlbumArtist = groupByAlbumArtist,
+            artistSettings = artistSettings.stateValue(),
             appBuild = APP_BUILD,
             unifiedSongCount = musicDao.getJellyfinSongCount()
         )
         prefs.edit().putString(KEY_UNIFIED_LIBRARY_STATE, state).apply()
     }
 
-    private suspend fun rebuildUnifiedLibrary(groupByAlbumArtist: Boolean) {
+    private suspend fun rebuildUnifiedLibrary(
+        groupByAlbumArtist: Boolean,
+        artistSettings: ArtistParsingSettings
+    ) {
         val jellyfinSongs = dao.getDistinctJellyfinSongs(LIBRARY_PLAYLIST_ID)
         val existingUnifiedIds = musicDao.getAllJellyfinSongIds()
 
@@ -1019,7 +1033,13 @@ class JellyfinRepository @Inject constructor(
 
         jellyfinSongs.forEach { jellyfinSong ->
             val songId = toUnifiedSongId(jellyfinSong.jellyfinId)
-            val artistNames = parseArtistNames(jellyfinSong.artist)
+            val artistNames = collectArtistNames(
+                rawArtistName = jellyfinSong.artist,
+                title = jellyfinSong.title,
+                artistDelimiters = artistSettings.delimiters,
+                wordDelimiters = artistSettings.wordDelimiters,
+                extractFromTitle = artistSettings.extractFromTitle
+            ).ifEmpty { listOf("Unknown Artist") }
             val primaryArtistName = artistNames.firstOrNull() ?: "Unknown Artist"
             val primaryArtistId = toUnifiedArtistId(primaryArtistName)
 
@@ -1125,9 +1145,6 @@ class JellyfinRepository @Inject constructor(
         )
     }
 
-    private fun parseArtistNames(rawArtist: String): List<String> =
-        CloudMusicUtils.parseArtistNames(rawArtist)
-
     private fun toUnifiedSongId(jellyfinId: String): Long {
         return -(JELLYFIN_SONG_ID_OFFSET + jellyfinId.hashCode().toLong().absoluteValue)
     }
@@ -1213,17 +1230,33 @@ internal const val JELLYFIN_SYNC_THRESHOLD_MS = 24 * 60 * 60 * 1000L
 /** A new build may map cached songs into the unified library differently, so it rebuilds once. */
 private val APP_BUILD = "${BuildConfig.VERSION_CODE}-${BuildConfig.VERSION_NAME}"
 
+private data class ArtistParsingSettings(
+    val delimiters: List<String>,
+    val wordDelimiters: List<String>,
+    val extractFromTitle: Boolean
+) {
+    fun stateValue(): String = buildString {
+        append(delimiters.joinToString("\u0000"))
+        append('\u0001')
+        append(wordDelimiters.joinToString("\u0000"))
+        append('\u0001')
+        append(extractFromTitle)
+    }
+}
+
 /**
  * What a unified-library rebuild depends on: the cached songs (through their write count), the
- * album-artist grouping, the app build, and how many Jellyfin songs the unified library holds,
- * since other code can remove them. Equal states mean a rebuild would change nothing.
+ * album-artist grouping, the artist parsing settings, the app build, and how many Jellyfin songs
+ * the unified library holds, since other code can remove them. Equal states mean a rebuild would
+ * change nothing.
  */
 internal fun unifiedJellyfinLibraryState(
     songCacheRevision: Long,
     groupByAlbumArtist: Boolean,
+    artistSettings: String,
     appBuild: String,
     unifiedSongCount: Int
-): String = "$songCacheRevision|$groupByAlbumArtist|$appBuild|$unifiedSongCount"
+): String = "$songCacheRevision|$groupByAlbumArtist|$artistSettings|$appBuild|$unifiedSongCount"
 
 /**
  * Whether opening the Jellyfin dashboard should sync again. A full sync of a large library

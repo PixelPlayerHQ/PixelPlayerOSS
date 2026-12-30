@@ -47,6 +47,11 @@ class JellyfinRepositoryUnifiedSyncTest {
 
     private fun repository(): JellyfinRepository {
         every { userPreferencesRepository.groupByAlbumArtistFlow } returns groupByAlbumArtist
+        every { userPreferencesRepository.artistDelimitersFlow } returns
+            flowOf(UserPreferencesRepository.DEFAULT_ARTIST_DELIMITERS)
+        every { userPreferencesRepository.artistWordDelimitersFlow } returns
+            flowOf(UserPreferencesRepository.DEFAULT_ARTIST_WORD_DELIMITERS)
+        every { userPreferencesRepository.extractArtistsFromTitleFlow } returns flowOf(false)
         every { userPreferencesRepository.jellyfinSyncFavoritesFlow } returns flowOf(false)
         coEvery { favoritesDao.getFavoriteSongIdsOnce() } returns emptyList()
         coEvery { musicDao.getAllJellyfinSongIds() } returns emptyList()

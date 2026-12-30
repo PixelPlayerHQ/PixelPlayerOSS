@@ -49,6 +49,7 @@ import com.lostf1sh.pixelplayeross.data.navidrome.NavidromeSongUri
 import com.lostf1sh.pixelplayeross.data.model.PlaybackQueueItemSnapshot
 import com.lostf1sh.pixelplayeross.data.model.PlaybackQueueSnapshot
 import com.lostf1sh.pixelplayeross.data.model.Song
+import com.lostf1sh.pixelplayeross.data.preferences.DEFAULT_PLAY_PAUSE_FADE_DURATION_MS
 import com.lostf1sh.pixelplayeross.data.preferences.PreviousButtonBehavior
 import com.lostf1sh.pixelplayeross.data.preferences.ThemePreferencesRepository
 import com.lostf1sh.pixelplayeross.data.preferences.UserPreferencesRepository
@@ -230,6 +231,7 @@ class MusicService : MediaSessionService() {
     private var isManualShuffleEnabled = false
     private var persistentShuffleEnabled = false
     private var previousButtonBehavior = PreviousButtonBehavior.DEFAULT
+    private var playPauseFadeDurationMs = DEFAULT_PLAY_PAUSE_FADE_DURATION_MS
     private var previousMainThreadExceptionHandler: Thread.UncaughtExceptionHandler? = null
     private val sleepTimerController by lazy {
         SleepTimerController(
@@ -335,7 +337,8 @@ class MusicService : MediaSessionService() {
     private fun wrapSessionPlayer(player: Player): Player {
         val fadingPlayer = FadingPlayer(
             innerPlayer = player,
-            scope = appScope
+            scope = appScope,
+            fadeDurationMsProvider = { playPauseFadeDurationMs }
         )
         val mappingPlayer = MappingPlayer(
             innerPlayer = fadingPlayer,
@@ -489,6 +492,12 @@ class MusicService : MediaSessionService() {
         serviceScope.launch {
             userPreferencesRepository.previousButtonBehaviorFlow.collect { behavior ->
                 previousButtonBehavior = behavior
+            }
+        }
+
+        serviceScope.launch {
+            userPreferencesRepository.playPauseFadeDurationMsFlow.collect { durationMs ->
+                playPauseFadeDurationMs = durationMs
             }
         }
 

@@ -1387,6 +1387,16 @@ class PlayerViewModel @Inject constructor(
 
 
 
+    /** Your Mix shuffle plays the shown mix, never excluded songs from the library. */
+    fun shuffleYourMix(songs: List<Song>, queueName: String) {
+        viewModelScope.launch {
+            val eligible = dailyMixStateHolder.eligibleMixSongs(songs)
+            if (eligible.isNotEmpty()) {
+                playSongsShuffled(eligible, queueName, startAtZero = true)
+            }
+        }
+    }
+
     fun shuffleAllSongs(queueName: String = context.getString(R.string.queue_name_all_songs_shuffled)) {
         Timber.tag("ShuffleDebug").d("shuffleAllSongs called.")
         

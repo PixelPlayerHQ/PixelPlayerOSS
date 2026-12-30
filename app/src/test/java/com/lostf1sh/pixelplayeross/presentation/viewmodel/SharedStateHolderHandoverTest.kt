@@ -11,6 +11,7 @@ import com.lostf1sh.pixelplayeross.data.model.Lyrics
 import com.lostf1sh.pixelplayeross.data.model.LyricsSourcePreference
 import com.lostf1sh.pixelplayeross.data.model.SearchResultItem
 import com.lostf1sh.pixelplayeross.data.model.Song
+import com.lostf1sh.pixelplayeross.data.preferences.MixPreferences
 import com.lostf1sh.pixelplayeross.data.preferences.UserPreferencesRepository
 import com.lostf1sh.pixelplayeross.data.repository.MusicRepository
 import com.lostf1sh.pixelplayeross.data.service.SleepTimerSession
@@ -249,6 +250,7 @@ class SharedStateHolderHandoverTest {
                 dailyMixManager = mockk(relaxed = true),
                 userPreferencesRepository = preferences,
                 musicRepository = mockk(relaxed = true),
+                mixPreferences = mockk(relaxed = true),
             )
             val mainActivityOwner = ownerScope()
             val externalPlayerOwner = ownerScope()

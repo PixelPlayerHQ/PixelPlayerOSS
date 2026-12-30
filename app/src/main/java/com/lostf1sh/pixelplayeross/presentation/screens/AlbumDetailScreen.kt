@@ -43,6 +43,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material3.ContainedLoadingIndicator
@@ -147,6 +148,7 @@ fun AlbumDetailScreen(
     val navBarCompactMode by playerViewModel.navBarCompactMode.collectAsStateWithLifecycle()
     val swipeToQueue = rememberSwipeToQueue(playerViewModel)
     val completedOfflineUris by viewModel.completedOfflineUris.collectAsStateWithLifecycle()
+    val excludedAlbumIds by viewModel.excludedAlbumIds.collectAsStateWithLifecycle()
     val allArtists by playerViewModel.artistsFlow.collectAsStateWithLifecycle()
     var showAlbumPlaylistSheet by remember { mutableStateOf(false) }
 
@@ -361,7 +363,7 @@ fun AlbumDetailScreen(
                     collapsedBarBottom = minTopBarHeight,
                     hasBarSubtitle = true,
                     // The bar keeps the download action on the right when the album has cloud songs.
-                    collapsedTitleEndPadding = if (showDownloadAction) 88.dp else 24.dp,
+                    collapsedTitleEndPadding = if (showDownloadAction) 136.dp else 88.dp,
                     titleStyle = heroTitleStyle
                 )
 
@@ -566,7 +568,9 @@ fun AlbumDetailScreen(
                             onBackPressed = { navController.popBackStack() },
                             showDownloadAction = showDownloadAction,
                             allDownloaded = allCloudSongsDownloaded,
-                            onDownloadClick = onDownloadClick
+                            onDownloadClick = onDownloadClick,
+                            isExcludedFromMix = album.id in excludedAlbumIds,
+                            onToggleExcludeFromMix = { viewModel.toggleAlbumMixExclusion(album.id) }
                         )
                     } else {
                         CollapsingAlbumTopBar(
@@ -584,6 +588,8 @@ fun AlbumDetailScreen(
                             showDownloadAction = showDownloadAction,
                             allDownloaded = allCloudSongsDownloaded,
                             onDownloadClick = onDownloadClick,
+                            isExcludedFromMix = album.id in excludedAlbumIds,
+                            onToggleExcludeFromMix = { viewModel.toggleAlbumMixExclusion(album.id) },
                             onPlayClick = {
                                 if (songs.isNotEmpty()) {
                                     val randomSong = songs.random()
@@ -783,6 +789,8 @@ private fun SharedAlbumTopBarProbe(
     showDownloadAction: Boolean,
     allDownloaded: Boolean,
     onDownloadClick: () -> Unit,
+    isExcludedFromMix: Boolean = false,
+    onToggleExcludeFromMix: () -> Unit = {},
 ) {
     val surfaceColor = MaterialTheme.colorScheme.surface
     val statusBarColor =
@@ -813,7 +821,7 @@ private fun SharedAlbumTopBarProbe(
                 .align(Alignment.TopCenter)
         )
 
-        val titleEndPadding = if (showDownloadAction) 88.dp else 24.dp
+        val titleEndPadding = if (showDownloadAction) 136.dp else 88.dp
         CollapsibleCommonTopBar(
             title = album.title,
             subtitle = "${album.artist} • ${formatSongCount(songsCount)}",
@@ -847,6 +855,24 @@ private fun SharedAlbumTopBarProbe(
             syncStatusBarWithContainer = false,
             marqueeCollapsedTitle = true,
             actions = {
+                Box(modifier = Modifier.padding(end = if (showDownloadAction) 4.dp else 12.dp, top = 4.dp)) {
+                    FilledIconButton(
+                        onClick = onToggleExcludeFromMix,
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = if (isExcludedFromMix) MaterialTheme.colorScheme.errorContainer
+                            else MaterialTheme.colorScheme.surfaceContainerLow,
+                            contentColor = if (isExcludedFromMix) MaterialTheme.colorScheme.onErrorContainer
+                            else MaterialTheme.colorScheme.onSurface
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Block,
+                            contentDescription = stringResource(
+                                if (isExcludedFromMix) R.string.mix_include_album else R.string.mix_exclude_album
+                            )
+                        )
+                    }
+                }
                 if (showDownloadAction) {
                     Box(modifier = Modifier.padding(end = 12.dp, top = 4.dp)) {
                         FilledIconButton(
@@ -882,6 +908,8 @@ private fun CollapsingAlbumTopBar(
     showDownloadAction: Boolean,
     allDownloaded: Boolean,
     onDownloadClick: () -> Unit,
+    isExcludedFromMix: Boolean = false,
+    onToggleExcludeFromMix: () -> Unit = {},
     onPlayClick: () -> Unit
 ) {
     val surfaceColor = MaterialTheme.colorScheme.surface
@@ -982,6 +1010,26 @@ private fun CollapsingAlbumTopBar(
                     colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
                 ) {
                     Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.auth_cd_back))
+                }
+
+                FilledIconButton(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(end = if (showDownloadAction) 60.dp else 12.dp, top = 4.dp),
+                    onClick = onToggleExcludeFromMix,
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = if (isExcludedFromMix) MaterialTheme.colorScheme.errorContainer
+                        else MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = if (isExcludedFromMix) MaterialTheme.colorScheme.onErrorContainer
+                        else MaterialTheme.colorScheme.onSurface
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Block,
+                        contentDescription = stringResource(
+                            if (isExcludedFromMix) R.string.mix_include_album else R.string.mix_exclude_album
+                        )
+                    )
                 }
 
                 if (showDownloadAction) {

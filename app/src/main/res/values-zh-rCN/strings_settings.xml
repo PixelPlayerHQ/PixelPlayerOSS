@@ -383,4 +383,10 @@
     <string name="playback_speed_custom_supporting">%1$s× 至 %2$s×，最多两位小数</string>
     <string name="playback_speed_custom_error">请输入 %1$s× 至 %2$s× 之间的速度</string>
     <string name="playback_speed_multiplier_suffix">×</string>
+    <string name="migration_title">PixelPlayerOSS 将迁移至 PixelPlayer</string>
+    <string name="migration_body">PixelPlayerOSS 正在并入主应用 PixelPlayer，新功能和修复将在那里发布。PixelPlayer 会作为独立应用安装，因此你的数据不会自动迁移。</string>
+    <string name="migration_action_steps">如何迁移</string>
+    <string name="migration_step_install">2. 从 GitHub 安装 PixelPlayer 1.0.0 或更高版本。</string>
+    <string name="migration_action_releases">打开 GitHub 发布页</string>
+    <string name="migration_step_restore">3. 在 PixelPlayer 中恢复备份，然后重新登录你的服务器。确认所有内容都在之前，请保留此应用。</string>
 </resources>

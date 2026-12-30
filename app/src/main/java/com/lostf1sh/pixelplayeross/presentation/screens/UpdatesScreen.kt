@@ -62,6 +62,8 @@ import com.lostf1sh.pixelplayeross.data.update.AppRelease
 import com.lostf1sh.pixelplayeross.data.update.UpdateChannel
 import com.lostf1sh.pixelplayeross.data.update.UpdateError
 import com.lostf1sh.pixelplayeross.data.update.UpdateStatus
+import com.lostf1sh.pixelplayeross.presentation.components.MigrationCard
+import com.lostf1sh.pixelplayeross.presentation.components.MigrationDialog
 import com.lostf1sh.pixelplayeross.presentation.components.MiniPlayerHeight
 import com.lostf1sh.pixelplayeross.presentation.viewmodel.UpdatesUiState
 import com.lostf1sh.pixelplayeross.presentation.viewmodel.UpdatesViewModel
@@ -76,6 +78,7 @@ fun UpdatesScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var switchRelease by rememberSaveable { mutableStateOf<String?>(null) }
+    var showMigrationSteps by rememberSaveable { mutableStateOf(false) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
 
@@ -109,6 +112,9 @@ fun UpdatesScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item(key = "migration") {
+                MigrationCard(onShowSteps = { showMigrationSteps = true })
+            }
             item(key = "status") {
                 UpdateStatusCard(
                     state = state,
@@ -165,6 +171,16 @@ fun UpdatesScreen(
                 }
             }
         }
+    }
+
+    if (showMigrationSteps) {
+        MigrationDialog(
+            onBackup = {
+                showMigrationSteps = false
+                onOpenBackup()
+            },
+            onDismiss = { showMigrationSteps = false }
+        )
     }
 
     val pendingSwitch = (state.status as? UpdateStatus.Available)?.release

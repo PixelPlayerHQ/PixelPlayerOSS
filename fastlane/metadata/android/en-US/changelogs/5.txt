@@ -1,0 +1,8 @@
+PixelPlayerOSS 0.5.0:
+
+* PixelPlayerOSS is moving to the main PixelPlayer app. Settings > Updates shows how to switch with a backup.
+* Yearly recap, Genres tab, and Recently Added on Home.
+* Word-by-word lyrics with duets and background vocals.
+* New equalizer and experimental bit-perfect USB output.
+* Two-way Jellyfin favourites sync and cloud download export.
+* Drag to select songs, plus many playback and artwork fixes.

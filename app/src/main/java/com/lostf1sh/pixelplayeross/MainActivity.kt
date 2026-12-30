@@ -129,6 +129,7 @@ import com.lostf1sh.pixelplayeross.presentation.components.AppSidebarDrawer
 import com.lostf1sh.pixelplayeross.presentation.components.CrashReportDialog
 import com.lostf1sh.pixelplayeross.presentation.components.DismissUndoBar
 import com.lostf1sh.pixelplayeross.presentation.components.DrawerDestination
+import com.lostf1sh.pixelplayeross.presentation.components.MigrationDialog
 import com.lostf1sh.pixelplayeross.presentation.components.MiniPlayerBottomSpacer
 import com.lostf1sh.pixelplayeross.presentation.components.MiniPlayerHeight
 import com.lostf1sh.pixelplayeross.presentation.components.PlayerInternalNavigationBar
@@ -139,6 +140,7 @@ import com.lostf1sh.pixelplayeross.presentation.components.calculatePlayerSheetC
 import com.lostf1sh.pixelplayeross.presentation.components.resolveNavBarOccupiedHeight
 import com.lostf1sh.pixelplayeross.presentation.components.resolveNavBarSurfaceHeight
 import com.lostf1sh.pixelplayeross.presentation.components.sanitizeNavigationBarBottomInset
+import com.lostf1sh.pixelplayeross.presentation.model.SettingsCategory
 import com.lostf1sh.pixelplayeross.presentation.navigation.AppNavigation
 import com.lostf1sh.pixelplayeross.presentation.navigation.Screen
 import com.lostf1sh.pixelplayeross.presentation.screens.SetupScreen
@@ -433,7 +435,7 @@ class MainActivity : ComponentActivity() {
                                     SetupScreen(onSetupComplete = {
                                     })
                                 } else {
-                                    MainAppContent(playerViewModel, mainViewModel)
+                                    MainAppContent(playerViewModel, mainViewModel, isBenchmarkMode)
                                 }
                             }
                         }
@@ -594,7 +596,8 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun MainAppContent(
         playerViewModel: PlayerViewModel,
-        mainViewModel: MainViewModel
+        mainViewModel: MainViewModel,
+        isBenchmarkMode: Boolean
     ) = traceSection("MainActivity.MainAppContent") {
         val navController = rememberNavController()
         val isSyncing by mainViewModel.isSyncing.collectAsStateWithLifecycle()
@@ -688,6 +691,22 @@ class MainActivity : ComponentActivity() {
             if (canShowLoadingIndicator) {
                 LoadingOverlay(syncProgress)
             }
+        }
+
+        val showMigrationNotice by mainViewModel.showMigrationNotice.collectAsStateWithLifecycle()
+        if (showMigrationNotice && !isBenchmarkMode) {
+            MigrationDialog(
+                onBackup = {
+                    mainViewModel.dismissMigrationNotice()
+                    navController.navigateSafely(
+                        Screen.SettingsCategory.createRoute(
+                            SettingsCategory.BACKUP_RESTORE.id,
+                            highlightKey = "item_backup_export"
+                        )
+                    )
+                },
+                onDismiss = mainViewModel::dismissMigrationNotice
+            )
         }
     }
 

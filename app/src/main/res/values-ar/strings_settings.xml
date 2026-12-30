@@ -368,4 +368,10 @@
     <string name="playback_speed_custom_supporting">من %1$s× إلى %2$s×، بحد أقصى منزلتين عشريتين</string>
     <string name="playback_speed_custom_error">أدخل سرعة من %1$s× إلى %2$s×</string>
     <string name="playback_speed_multiplier_suffix">×</string>
+    <string name="migration_title">ينتقل PixelPlayerOSS إلى PixelPlayer</string>
+    <string name="migration_body">يندمج PixelPlayerOSS مع تطبيق PixelPlayer الرئيسي، وستصدر الميزات الجديدة والإصلاحات هناك. يُثبَّت PixelPlayer كتطبيق منفصل، لذلك لا تنتقل بياناتك تلقائيًا.</string>
+    <string name="migration_action_steps">كيفية الانتقال</string>
+    <string name="migration_step_install">2. ثبّت PixelPlayer 1.0.0 أو أحدث من GitHub.</string>
+    <string name="migration_action_releases">فتح إصدارات GitHub</string>
+    <string name="migration_step_restore">3. استعد النسخة الاحتياطية في PixelPlayer، ثم سجّل الدخول إلى خوادمك مجددًا. احتفظ بهذا التطبيق حتى تتأكد من وجود كل شيء.</string>
 </resources>

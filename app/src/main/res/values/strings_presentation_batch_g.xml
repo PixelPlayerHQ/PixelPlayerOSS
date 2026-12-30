@@ -489,6 +489,14 @@ Backslash (\) can be used to escape character delimiters.</string>
     <string name="presentation_batch_g_changelog_sec_whats_new">What\'s new</string>
     <string name="presentation_batch_g_changelog_sec_improvements">Improvements</string>
     <string name="presentation_batch_g_changelog_sec_under_the_hood">Under the hood</string>
+    <string-array name="presentation_batch_g_changelog_v050_whats_new">
+        <item>PixelPlayerOSS is moving to the main PixelPlayer app. Settings → Updates shows how to switch and bring your data with you.</item>
+        <item>Yearly listening recap, a Genres tab, and a Recently Added section on Home.</item>
+        <item>Word-by-word synced lyrics with duet layout and background vocals.</item>
+        <item>A new built-in equalizer and an experimental bit-perfect USB output mode.</item>
+        <item>Two-way Jellyfin favourites sync, and export of downloaded cloud songs.</item>
+        <item>Select songs by dragging after a long press.</item>
+    </string-array>
     <string-array name="presentation_batch_g_changelog_v020_whats_new">
         <item>Material 3 Expressive design pass: a new motion scheme, wavy progress indicators, and shape-morphing animations throughout the app.</item>
         <item>Jellyfin servers over plain HTTP are now allowed for VPN and local-network hosts.</item>

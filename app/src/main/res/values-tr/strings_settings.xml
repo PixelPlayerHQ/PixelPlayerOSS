@@ -370,4 +370,10 @@
     <string name="playback_speed_custom_supporting">%1$s× ile %2$s× arası, en fazla iki ondalık basamak</string>
     <string name="playback_speed_custom_error">%1$s× ile %2$s× arasında bir hız girin</string>
     <string name="playback_speed_multiplier_suffix">×</string>
+    <string name="migration_title">PixelPlayerOSS, PixelPlayer\'a taşınıyor</string>
+    <string name="migration_body">PixelPlayerOSS ana PixelPlayer uygulamasıyla birleşiyor. Yeni özellikler ve düzeltmeler artık orada yayınlanacak. PixelPlayer ayrı bir uygulama olarak kurulur, bu yüzden verilerin kendiliğinden taşınmaz.</string>
+    <string name="migration_action_steps">Nasıl geçilir?</string>
+    <string name="migration_step_install">2. GitHub\'dan PixelPlayer 1.0.0 veya daha yeni bir sürümü kur.</string>
+    <string name="migration_action_releases">GitHub sürümlerini aç</string>
+    <string name="migration_step_restore">3. Yedeği PixelPlayer\'da geri yükle, ardından sunucularında yeniden oturum aç. Her şeyin yerinde olduğunu kontrol edene kadar bu uygulamayı silme.</string>
 </resources>

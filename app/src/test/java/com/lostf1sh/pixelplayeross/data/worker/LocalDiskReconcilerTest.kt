@@ -1,120 +1,145 @@
 package com.lostf1sh.pixelplayeross.data.worker
 
+import com.lostf1sh.pixelplayeross.data.database.LocalSongPath
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.io.TempDir
-import java.io.File
-import java.nio.file.Files
-import java.nio.file.Path
 
 class LocalDiskReconcilerTest {
 
-    @TempDir
-    lateinit var tempDir: Path
+    private val volumes = listOf(
+        MountedVolumeRoot("/storage/emulated/0", mounted = true),
+        MountedVolumeRoot("/storage/ABCD-1234", mounted = true),
+        MountedVolumeRoot("/storage/UNMOUNTED", mounted = false)
+    )
 
-    private fun collectFiles(
-        roots: Collection<String>,
-        knownPaths: Set<String>,
-        isBlockedDirectory: (String) -> Boolean = { false },
-        maxFiles: Int = MAX_DISCOVERED_FILES
-    ): List<String> =
-        collectUnindexedAudioFiles(
-            roots = roots,
-            knownPaths = knownPaths,
-            isBlockedDirectory = isBlockedDirectory,
-            maxFiles = maxFiles
-        ).files
-
-    private fun writeFile(relativePath: String): String {
-        val file = tempDir.resolve(relativePath)
-        Files.createDirectories(file.parent)
-        Files.write(file, byteArrayOf(1, 2, 3))
-        return file.toFile().absolutePath
-    }
+    private fun row(id: Long, path: String, uri: String? = "content://media/external/audio/media/$id") =
+        LocalSongPath(id = id, filePath = path, contentUri = uri)
 
     @Test
     fun `mounted volume check accepts paths under a mounted root`() {
-        val volumes = listOf(
+        val mixed = listOf(
             MountedVolumeRoot("/storage/emulated/0", mounted = true),
             MountedVolumeRoot("/storage/ABCD-1234", mounted = false)
         )
-
-        assertTrue(isOnMountedVolume("/storage/emulated/0/Music/a.mp3", volumes))
-        assertTrue(isOnMountedVolume("/storage/emulated/0", volumes))
+        assertTrue(isOnMountedVolume("/storage/emulated/0/Music/a.mp3", mixed))
+        assertTrue(isOnMountedVolume("/storage/emulated/0", mixed))
         // An unmounted card looks like a missing file, so nothing on it is ever called gone.
-        assertFalse(isOnMountedVolume("/storage/ABCD-1234/Music/a.mp3", volumes))
+        assertFalse(isOnMountedVolume("/storage/ABCD-1234/Music/a.mp3", mixed))
         // A root that only shares a prefix is not the same volume.
-        assertFalse(isOnMountedVolume("/storage/emulated/01/Music/a.mp3", volumes))
+        assertFalse(isOnMountedVolume("/storage/emulated/01/Music/a.mp3", mixed))
         // Paths outside every known volume are never verified.
-        assertFalse(isOnMountedVolume("/data/user/0/a.mp3", volumes))
-        assertFalse(isOnMountedVolume("/>?", emptyList()))
+        assertFalse(isOnMountedVolume("/data/user/0/a.mp3", mixed))
+        assertFalse(isOnMountedVolume(">?", emptyList()))
     }
 
     @Test
-    fun `collect finds audio files on disk that the library does not know yet`() {
-        val known = writeFile("known.mp3")
-        val moved = writeFile("New Folder/moved.flac")
-        val copied = writeFile("New Folder/nested/copied.opus")
-        writeFile("New Folder/readme.txt")
+    fun `volume roots are never handed to the scanner`() {
+        assertTrue(isVolumeRoot("/storage/emulated/0", volumes))
+        assertTrue(isVolumeRoot("/storage/emulated/0/", volumes))
+        assertTrue(isVolumeRoot("/storage/ABCD-1234", volumes))
+        assertFalse(isVolumeRoot("/storage/emulated/0/Music", volumes))
+        assertFalse(isVolumeRoot("/storage/ABCD-1234/Music", volumes))
+        assertFalse(isVolumeRoot("/storage/BCD-1234", volumes))
+    }
 
-        val found = collectFiles(
-            roots = listOf(tempDir.toFile().absolutePath),
-            knownPaths = setOf(known)
+    @Test
+    fun `a row whose file is gone and that the provider cannot open is a ghost`() {
+        val rows = listOf(
+            row(1, "/storage/emulated/0/Music/here.mp3"),
+            row(2, "/storage/emulated/0/Music/gone.mp3")
         )
-
-        assertEquals(setOf(moved, copied), found.toSet())
-    }
-
-    @Test
-    fun `collect skips hidden folders the Android folder and blocked folders`() {
-        writeFile(".hidden/secret.mp3")
-        writeFile("Android/data/placeholder.mp3")
-        writeFile("Excluded/skipme.mp3")
-        val kept = writeFile("Music/kept.mp3")
-
-        val found = collectFiles(
-            roots = listOf(tempDir.toFile().absolutePath),
-            knownPaths = emptySet(),
-            isBlockedDirectory = { path -> File(path).name == "Excluded" }
+        val ghosts = selectGhostRows(
+            rows = rows,
+            volumes = volumes,
+            pathExists = { it.endsWith("here.mp3") },
+            providerOpens = { false }
         )
-
-        assertEquals(listOf(kept), found)
+        assertEquals(listOf(2L), ghosts.map { it.id })
     }
 
     @Test
-    fun `collect stops at the file cap`() {
-        writeFile("Music/a.mp3")
-        writeFile("Music/b.mp3")
-        writeFile("Music/c.mp3")
-
-        val found = collectFiles(
-            roots = listOf(tempDir.toFile().absolutePath),
-            knownPaths = emptySet(),
-            maxFiles = 2
+    fun `a file the app cannot see but the provider still opens is kept`() {
+        // Scoped storage can hide a file from File.exists() while MediaStore still serves it.
+        val rows = listOf(
+            row(1, "/storage/emulated/0/Music/a.mp3"),
+            row(2, "/storage/emulated/0/Music/b.mp3")
         )
-
-        assertEquals(2, found.size)
-    }
-
-    @Test
-    fun `collect returns nothing when no root exists`() {
-        val found = collectFiles(
-            roots = listOf(tempDir.resolve("does-not-exist").toFile().absolutePath),
-            knownPaths = emptySet()
+        val ghosts = selectGhostRows(
+            rows = rows,
+            volumes = volumes,
+            pathExists = { false },
+            providerOpens = { it.id == 1L }
         )
-
-        assertTrue(found.isEmpty())
-        assertTrue(collectFiles(emptyList(), emptySet()).isEmpty())
+        assertEquals(listOf(2L), ghosts.map { it.id })
     }
 
     @Test
-    fun `only library audio extensions count as songs`() {
-        assertTrue(isLibraryAudioFile(File(tempDir.toFile(), "song.MP3").apply { createNewFile() }))
-        assertFalse(isLibraryAudioFile(File(tempDir.toFile(), "cover.jpg").apply { createNewFile() }))
-        assertFalse(isLibraryAudioFile(File(tempDir.toFile(), ".mp3").apply { createNewFile() }))
-        assertFalse(isLibraryAudioFile(File(tempDir.toFile(), "folder.mp3")))
+    fun `rows on an unmounted volume are never ghosts`() {
+        val rows = listOf(
+            row(1, "/storage/UNMOUNTED/Music/a.mp3"),
+            row(2, "/data/user/0/elsewhere/b.mp3"),
+            row(3, "/storage/emulated/0/Music/here.mp3")
+        )
+        val ghosts = selectGhostRows(
+            rows = rows,
+            volumes = volumes,
+            pathExists = { it.contains("here.mp3") },
+            providerOpens = { false }
+        )
+        assertTrue(ghosts.isEmpty())
+    }
+
+    @Test
+    fun `a library where every row looks gone is an access problem not a ghost list`() {
+        val rows = listOf(
+            row(1, "/storage/emulated/0/Music/a.mp3"),
+            row(2, "/storage/emulated/0/Music/b.mp3")
+        )
+        val ghosts = selectGhostRows(
+            rows = rows,
+            volumes = volumes,
+            pathExists = { false },
+            providerOpens = { false }
+        )
+        assertTrue(ghosts.isEmpty())
+    }
+
+    @Test
+    fun `an empty library has no ghosts`() {
+        assertTrue(
+            selectGhostRows(emptyList(), volumes, pathExists = { false }, providerOpens = { false })
+                .isEmpty()
+        )
+    }
+
+    @Test
+    fun `a library folder is scanned through its parent so neighbouring folders are picked up`() {
+        assertEquals(
+            "/storage/emulated/0/cvby",
+            folderToScanFor("/storage/emulated/0/cvby/cvbyMUSIC", volumes)
+        )
+        assertEquals(
+            "/storage/emulated/0/cvby/cvbyMUSIC",
+            folderToScanFor("/storage/emulated/0/cvby/cvbyMUSIC/", volumes)
+        )
+    }
+
+    @Test
+    fun `a top level library folder is scanned itself instead of the volume root`() {
+        assertEquals(
+            "/storage/emulated/0/Podcasts",
+            folderToScanFor("/storage/emulated/0/Podcasts", volumes)
+        )
+    }
+
+    @Test
+    fun `a volume root is never turned into a scan root`() {
+        assertNull(folderToScanFor("/storage/emulated/0", volumes))
+        assertNull(folderToScanFor("/storage/emulated/0/", volumes))
+        assertNull(folderToScanFor("", volumes))
     }
 
     @Test
@@ -128,34 +153,5 @@ class LocalDiskReconcilerTest {
             reconcileDisk = true
         )
         assertTrue(refreshing.workSpec.input.getBoolean(SyncWorker.INPUT_RECONCILE_DISK, false))
-    }
-
-    @Test
-    fun `a folder that cannot be listed is reported so the caller can fall back to the scanner`() {
-        writeFile("Music/a.mp3")
-        val listed = collectUnindexedAudioFiles(
-            roots = listOf(tempDir.toFile().absolutePath),
-            knownPaths = emptySet()
-        )
-        assertTrue(listed.couldListDirectories)
-        val missing = collectUnindexedAudioFiles(
-            roots = listOf(tempDir.resolve("does-not-exist").toFile().absolutePath),
-            knownPaths = emptySet()
-        )
-        assertFalse(missing.couldListDirectories)
-    }
-
-    @Test
-    fun `volume roots are never handed to the scanner`() {
-        val volumes = listOf(
-            MountedVolumeRoot("/storage/emulated/0", mounted = true),
-            MountedVolumeRoot("/storage/ABCD-1234", mounted = true)
-        )
-        assertTrue(isVolumeRoot("/storage/emulated/0", volumes))
-        assertTrue(isVolumeRoot("/storage/emulated/0/", volumes))
-        assertTrue(isVolumeRoot("/storage/ABCD-1234", volumes))
-        assertFalse(isVolumeRoot("/storage/emulated/0/Music", volumes))
-        assertFalse(isVolumeRoot("/storage/ABCD-1234/Music", volumes))
-        assertFalse(isVolumeRoot("/storage/BCD-1234", volumes))
     }
 }

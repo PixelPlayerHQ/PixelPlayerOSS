@@ -623,52 +623,54 @@ constructor(
         val rows = runCatching { musicDao.getAllLocalSongPaths() }
             .onFailure { Timber.tag(TAG).w(it, "Disk reconcile: could not read local song paths") }
             .getOrNull()
-            ?: return
-        if (rows.isEmpty()) return
-
+            .orEmpty()
         val volumes = runCatching { localDiskReconciler.mountedVolumeRoots() }
             .getOrDefault(emptyList())
+        // Collected before any row is dropped: a folder whose every song turns out to be a ghost
+        // still has to be scanned again, so its path cannot be inferred from the library afterwards.
+        val scanRoots = resolveLibraryScanRoots(directoryResolver, volumes)
 
-        val missingRows = withContext(Dispatchers.IO) {
-            rows.filter { row ->
-                row.filePath.isNotBlank() &&
-                    isOnMountedVolume(row.filePath, volumes) &&
-                    !File(row.filePath).exists()
-            }
-        }
-        // A path the app cannot reach is not proof of a ghost: scoped storage can deny path
-        // access to a file the media provider still hands over through its content URI. When
-        // most of the library fails the check at once the app simply has no filesystem access,
-        // and when a single row does, the provider is asked before anything is removed.
-        if (missingRows.size * 2 > rows.size) {
-            Timber.tag(TAG).w(
-                "Disk reconcile: ${missingRows.size} of ${rows.size} songs are not reachable " +
-                    "by path. Skipping the ghost removal."
-            )
-        } else if (missingRows.isNotEmpty()) {
-            val goneRows = withContext(Dispatchers.IO) {
-                missingRows.filterNot { row ->
-                    localDiskReconciler.isReadableThroughProvider(row.contentUri)
+        if (rows.isNotEmpty()) {
+            val missingRows = withContext(Dispatchers.IO) {
+                rows.filter { row ->
+                    row.filePath.isNotBlank() &&
+                        isOnMountedVolume(row.filePath, volumes) &&
+                        !File(row.filePath).exists()
                 }
             }
-            if (goneRows.size < missingRows.size) {
+            // A path the app cannot reach is not proof of a ghost: scoped storage can deny path
+            // access to a file the media provider still hands over through its content URI. When
+            // most of the library fails the check at once the app simply has no filesystem access,
+            // and when a single row does, the provider is asked before anything is removed.
+            if (missingRows.size * 2 > rows.size) {
                 Timber.tag(TAG).w(
-                    "Disk reconcile: ${missingRows.size - goneRows.size} songs are not reachable " +
-                        "by path but still open through MediaStore. Keeping them."
+                    "Disk reconcile: ${missingRows.size} of ${rows.size} songs are not reachable " +
+                        "by path. Skipping the ghost removal."
                 )
-            }
-            if (goneRows.isNotEmpty()) {
-                Timber.tag(TAG).i(
-                    "Disk reconcile: ${goneRows.size} library songs point at files that are gone. " +
-                        "Removing them and rescanning their paths."
-                )
-                musicDao.deleteSongsAndRelatedData(goneRows.map { it.id })
-                localDiskReconciler.requestRescan(goneRows.map { it.filePath })
+            } else if (missingRows.isNotEmpty()) {
+                val goneRows = withContext(Dispatchers.IO) {
+                    missingRows.filterNot { row ->
+                        localDiskReconciler.isReadableThroughProvider(row.contentUri)
+                    }
+                }
+                if (goneRows.size < missingRows.size) {
+                    Timber.tag(TAG).w(
+                        "Disk reconcile: ${missingRows.size - goneRows.size} songs are not " +
+                            "reachable by path but still open through MediaStore. Keeping them."
+                    )
+                }
+                if (goneRows.isNotEmpty()) {
+                    Timber.tag(TAG).i(
+                        "Disk reconcile: ${goneRows.size} library songs point at files that are " +
+                            "gone. Removing them and rescanning their paths."
+                    )
+                    musicDao.deleteSongsAndRelatedData(goneRows.map { it.id })
+                    localDiskReconciler.requestRescan(goneRows.map { it.filePath })
+                }
             }
         }
 
         val knownPaths = rows.mapTo(HashSet()) { it.filePath }
-        val scanRoots = resolveLibraryScanRoots(directoryResolver, volumes)
         val discovery = withContext(Dispatchers.IO) {
             collectUnindexedAudioFiles(
                 roots = scanRoots,
@@ -682,15 +684,14 @@ constructor(
                     "yet. Requesting a MediaStore scan for them."
             )
             localDiskReconciler.requestRescan(discovery.files)
-        } else if (!discovery.couldListDirectories && scanRoots.isNotEmpty()) {
-            // Scoped storage: with audio access only, the app can read a song by path but may not
-            // list the folder holding it, so the walk above sees nothing. The system scanner runs
-            // as the system account and indexes everything inside a folder it is handed, so ask it
-            // to scan the library folders instead. Without this a folder nobody scanned stays
-            // invisible no matter how often the user refreshes.
+        }
+        // Folders are also always handed to the scanner: scoped
+        // storage can deny listing them, and even a listing that succeeds only shows what
+        // MediaStore already knows, which is exactly the new file that has to be found. A folder
+        // scan is what indexes everything inside it.
+        if (scanRoots.isNotEmpty()) {
             Timber.tag(TAG).i(
-                "Disk reconcile: folders cannot be listed here. Asking the scanner to scan " +
-                    "${scanRoots.size} library folders."
+                "Disk reconcile: Asking the scanner to scan ${scanRoots.size} library folders."
             )
             localDiskReconciler.requestRescan(scanRoots)
         }
@@ -715,7 +716,13 @@ constructor(
 
         val existingParents = runCatching { musicDao.getDistinctParentDirectories() }
             .getOrDefault(emptyList())
-            .mapNotNull { parent -> File(parent).parent }
+            .mapNotNull { parent ->
+                val folder = File(parent)
+                val above = folder.parent
+                // A library folder sitting right in the storage root (Podcasts, Books, ...) has the
+                // volume root as its parent: scan the folder itself instead of dropping it.
+                if (above != null && !isVolumeRoot(above, volumes)) above else parent
+            }
         val publicMusicDir = runCatching {
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC).absolutePath
         }.getOrNull()

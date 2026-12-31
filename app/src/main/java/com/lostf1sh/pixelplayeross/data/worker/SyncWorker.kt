@@ -648,33 +648,49 @@ constructor(
         }
 
         val knownPaths = rows.mapTo(HashSet()) { it.filePath }
-        val newFiles = withContext(Dispatchers.IO) {
+        val scanRoots = resolveLibraryScanRoots(directoryResolver, volumes)
+        val discovery = withContext(Dispatchers.IO) {
             collectUnindexedAudioFiles(
-                roots = resolveLibraryScanRoots(directoryResolver),
+                roots = scanRoots,
                 knownPaths = knownPaths,
                 isBlockedDirectory = { directoryResolver.isBlocked(it) }
             )
         }
-        if (newFiles.isNotEmpty()) {
+        if (discovery.files.isNotEmpty()) {
             Timber.tag(TAG).i(
-                "Disk reconcile: ${newFiles.size} audio files on disk are not in the library yet. " +
-                    "Requesting a MediaStore scan for them."
+                "Disk reconcile: ${discovery.files.size} audio files on disk are not in the library " +
+                    "yet. Requesting a MediaStore scan for them."
             )
-            localDiskReconciler.requestRescan(newFiles)
+            localDiskReconciler.requestRescan(discovery.files)
+        } else if (!discovery.couldListDirectories && scanRoots.isNotEmpty()) {
+            // Scoped storage: with audio access only, the app can read a song by path but may not
+            // list the folder holding it, so the walk above sees nothing. The system scanner runs
+            // as the system account and indexes everything inside a folder it is handed, so ask it
+            // to scan the library folders instead. Without this a folder nobody scanned stays
+            // invisible no matter how often the user refreshes.
+            Timber.tag(TAG).i(
+                "Disk reconcile: folders cannot be listed here. Asking the scanner to scan " +
+                    "${scanRoots.size} library folders."
+            )
+            localDiskReconciler.requestRescan(scanRoots)
         }
     }
 
     /**
-     * Folders the disk reconcile walks: the folders the user picked for the library, or, when no
+     * Folders the disk reconcile looks at: the folders the user picked for the library, or, when no
      * folders were picked, the folders the library already lives in plus the public music folder
-     * so a brand-new folder next to the library is found too.
+     * so a brand-new folder next to the library is found too. A storage volume root itself is never
+     * returned, since handing it to the scanner would mean a whole-volume scan.
      */
     private suspend fun resolveLibraryScanRoots(
-        directoryResolver: DirectoryRuleResolver
+        directoryResolver: DirectoryRuleResolver,
+        volumes: List<MountedVolumeRoot>
     ): List<String> {
         val allowedDirs = userPreferencesRepository.allowedDirectoriesFlow.first()
         if (allowedDirs.isNotEmpty()) {
-            return allowedDirs.filterNot { directoryResolver.isBlocked(it) }.distinct()
+            return allowedDirs
+                .filterNot { directoryResolver.isBlocked(it) || isVolumeRoot(it, volumes) }
+                .distinct()
         }
 
         val existingParents = runCatching { musicDao.getDistinctParentDirectories() }
@@ -686,7 +702,11 @@ constructor(
 
         return (existingParents + listOfNotNull(publicMusicDir))
             .distinct()
-            .filter { it.isNotBlank() && !directoryResolver.isBlocked(it) }
+            .filter {
+                it.isNotBlank() &&
+                    !directoryResolver.isBlocked(it) &&
+                    !isVolumeRoot(it, volumes)
+            }
     }
 
     /**

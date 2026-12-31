@@ -162,6 +162,11 @@ internal fun isLibraryAudioFile(file: File): Boolean {
     return file.extension.lowercase(Locale.ROOT) in AUDIO_FILE_EXTENSIONS
 }
 
+internal data class DiskDiscovery(
+    val files: List<String>,
+    val couldListDirectories: Boolean
+)
+
 /**
  * Walks [roots] (breadth first) and returns the audio files that are on disk but not in
  * [knownPaths]. Hidden folders and `Android` are skipped, blocked folders are skipped, and the
@@ -175,9 +180,10 @@ internal fun collectUnindexedAudioFiles(
     maxDepth: Int = MAX_DISCOVERY_DEPTH,
     maxFiles: Int = MAX_DISCOVERED_FILES,
     maxDirectories: Int = MAX_VISITED_DIRECTORIES
-): List<String> {
-    if (roots.isEmpty()) return emptyList()
+): DiskDiscovery {
+    if (roots.isEmpty()) return DiskDiscovery(emptyList(), couldListDirectories = false)
 
+    var couldListDirectories = false
     val found = LinkedHashSet<String>()
     val visited = HashSet<String>()
     val queue = ArrayDeque<Pair<File, Int>>()
@@ -200,6 +206,7 @@ internal fun collectUnindexedAudioFiles(
         visitedDirectories++
 
         val entries = runCatching { directory.listFiles() }.getOrNull() ?: continue
+        couldListDirectories = true
         for (entry in entries) {
             if (entry.isDirectory) {
                 if (depth < maxDepth && !entry.name.startsWith(".") && entry.name != "Android") {
@@ -213,7 +220,23 @@ internal fun collectUnindexedAudioFiles(
             }
         }
     }
-    return found.toList()
+    return DiskDiscovery(found.toList(), couldListDirectories)
+}
+
+internal fun isVolumeRoot(path: String, volumes: List<MountedVolumeRoot>): Boolean {
+    val normalized = path.trimEnd('/')
+    val roots = volumes.ifEmpty {
+        listOf(
+            MountedVolumeRoot(
+                root = Environment.getExternalStorageDirectory().absolutePath,
+                mounted = true
+            )
+        )
+    }
+    return roots.any { volume ->
+        val root = volume.root.trimEnd('/')
+        root.isNotEmpty() && root == normalized
+    }
 }
 
 internal const val MAX_DISCOVERY_DEPTH = 8

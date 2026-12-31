@@ -14,6 +14,19 @@ class LocalDiskReconcilerTest {
     @TempDir
     lateinit var tempDir: Path
 
+    private fun collectFiles(
+        roots: Collection<String>,
+        knownPaths: Set<String>,
+        isBlockedDirectory: (String) -> Boolean = { false },
+        maxFiles: Int = MAX_DISCOVERED_FILES
+    ): List<String> =
+        collectUnindexedAudioFiles(
+            roots = roots,
+            knownPaths = knownPaths,
+            isBlockedDirectory = isBlockedDirectory,
+            maxFiles = maxFiles
+        ).files
+
     private fun writeFile(relativePath: String): String {
         val file = tempDir.resolve(relativePath)
         Files.createDirectories(file.parent)
@@ -46,7 +59,7 @@ class LocalDiskReconcilerTest {
         val copied = writeFile("New Folder/nested/copied.opus")
         writeFile("New Folder/readme.txt")
 
-        val found = collectUnindexedAudioFiles(
+        val found = collectFiles(
             roots = listOf(tempDir.toFile().absolutePath),
             knownPaths = setOf(known)
         )
@@ -61,7 +74,7 @@ class LocalDiskReconcilerTest {
         writeFile("Excluded/skipme.mp3")
         val kept = writeFile("Music/kept.mp3")
 
-        val found = collectUnindexedAudioFiles(
+        val found = collectFiles(
             roots = listOf(tempDir.toFile().absolutePath),
             knownPaths = emptySet(),
             isBlockedDirectory = { path -> File(path).name == "Excluded" }
@@ -76,7 +89,7 @@ class LocalDiskReconcilerTest {
         writeFile("Music/b.mp3")
         writeFile("Music/c.mp3")
 
-        val found = collectUnindexedAudioFiles(
+        val found = collectFiles(
             roots = listOf(tempDir.toFile().absolutePath),
             knownPaths = emptySet(),
             maxFiles = 2
@@ -87,13 +100,13 @@ class LocalDiskReconcilerTest {
 
     @Test
     fun `collect returns nothing when no root exists`() {
-        val found = collectUnindexedAudioFiles(
+        val found = collectFiles(
             roots = listOf(tempDir.resolve("does-not-exist").toFile().absolutePath),
             knownPaths = emptySet()
         )
 
         assertTrue(found.isEmpty())
-        assertTrue(collectUnindexedAudioFiles(emptyList(), emptySet()).isEmpty())
+        assertTrue(collectFiles(emptyList(), emptySet()).isEmpty())
     }
 
     @Test
@@ -115,5 +128,34 @@ class LocalDiskReconcilerTest {
             reconcileDisk = true
         )
         assertTrue(refreshing.workSpec.input.getBoolean(SyncWorker.INPUT_RECONCILE_DISK, false))
+    }
+
+    @Test
+    fun `a folder that cannot be listed is reported so the caller can fall back to the scanner`() {
+        writeFile("Music/a.mp3")
+        val listed = collectUnindexedAudioFiles(
+            roots = listOf(tempDir.toFile().absolutePath),
+            knownPaths = emptySet()
+        )
+        assertTrue(listed.couldListDirectories)
+        val missing = collectUnindexedAudioFiles(
+            roots = listOf(tempDir.resolve("does-not-exist").toFile().absolutePath),
+            knownPaths = emptySet()
+        )
+        assertFalse(missing.couldListDirectories)
+    }
+
+    @Test
+    fun `volume roots are never handed to the scanner`() {
+        val volumes = listOf(
+            MountedVolumeRoot("/storage/emulated/0", mounted = true),
+            MountedVolumeRoot("/storage/ABCD-1234", mounted = true)
+        )
+        assertTrue(isVolumeRoot("/storage/emulated/0", volumes))
+        assertTrue(isVolumeRoot("/storage/emulated/0/", volumes))
+        assertTrue(isVolumeRoot("/storage/ABCD-1234", volumes))
+        assertFalse(isVolumeRoot("/storage/emulated/0/Music", volumes))
+        assertFalse(isVolumeRoot("/storage/ABCD-1234/Music", volumes))
+        assertFalse(isVolumeRoot("/storage/BCD-1234", volumes))
     }
 }

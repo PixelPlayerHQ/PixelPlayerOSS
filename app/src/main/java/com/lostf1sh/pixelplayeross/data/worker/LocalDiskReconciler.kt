@@ -174,8 +174,8 @@ internal fun isVolumeRoot(path: String, volumes: List<MountedVolumeRoot>): Boole
  *
  * Both conditions matter. A mounted-volume check keeps an unmounted card from looking deleted, and
  * a provider check keeps scoped storage from turning a file the app simply cannot reach into a
- * deleted one. A library where every single row looks gone is an access problem rather than an
- * emptied library, so nothing is returned then.
+ * deleted one. There is no further safety net on the count: a library whose every song was really
+ * deleted has to empty out, which a "most rows look gone" rule would block forever.
  */
 internal fun selectGhostRows(
     rows: List<LocalSongPath>,
@@ -184,13 +184,12 @@ internal fun selectGhostRows(
     providerOpens: (LocalSongPath) -> Boolean
 ): List<LocalSongPath> {
     if (rows.isEmpty()) return emptyList()
-    val ghosts = rows.filter { row ->
+    return rows.filter { row ->
         row.filePath.isNotBlank() &&
             isOnMountedVolume(row.filePath, volumes) &&
             !pathExists(row.filePath) &&
             !providerOpens(row)
     }
-    return if (ghosts.size == rows.size) emptyList() else ghosts
 }
 
 /**

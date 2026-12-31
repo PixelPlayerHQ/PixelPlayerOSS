@@ -93,7 +93,7 @@ class LocalDiskReconcilerTest {
     }
 
     @Test
-    fun `a library where every row looks gone is an access problem not a ghost list`() {
+    fun `a library whose every song was deleted empties out`() {
         val rows = listOf(
             row(1, "/storage/emulated/0/Music/a.mp3"),
             row(2, "/storage/emulated/0/Music/b.mp3")
@@ -104,7 +104,19 @@ class LocalDiskReconcilerTest {
             pathExists = { false },
             providerOpens = { false }
         )
-        assertTrue(ghosts.isEmpty())
+        assertEquals(listOf(1L, 2L), ghosts.map { it.id })
+    }
+
+    @Test
+    fun `the only song of a library is removed when its file is gone`() {
+        val rows = listOf(row(7, "/storage/emulated/0/Music/only.mp3"))
+        val ghosts = selectGhostRows(
+            rows = rows,
+            volumes = volumes,
+            pathExists = { false },
+            providerOpens = { false }
+        )
+        assertEquals(listOf(7L), ghosts.map { it.id })
     }
 
     @Test
@@ -122,7 +134,7 @@ class LocalDiskReconcilerTest {
             folderToScanFor("/storage/emulated/0/cvby/cvbyMUSIC", volumes)
         )
         assertEquals(
-            "/storage/emulated/0/cvby/cvbyMUSIC",
+            "/storage/emulated/0/cvby",
             folderToScanFor("/storage/emulated/0/cvby/cvbyMUSIC/", volumes)
         )
     }

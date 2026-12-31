@@ -76,7 +76,8 @@ class SyncWorkerTest {
                     lyricsRepository = mockk(relaxed = true),
                     cloudSyncCoordinator = mockk(relaxed = true),
                     artistImageRepository = mockk(relaxed = true),
-                    localLibraryChangeTracker = tracker
+                    localLibraryChangeTracker = tracker,
+                    localDiskReconciler = mockk(relaxed = true)
                 )
             } else {
                 null

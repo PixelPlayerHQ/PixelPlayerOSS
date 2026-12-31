@@ -31,6 +31,7 @@ PixelPlayerOSS is moving to the main [PixelPlayer](https://github.com/PixelPlaye
 - Home no longer starts a full Jellyfin sync on every launch.
 
 ### Fixed
+- Ghost songs no longer stay in the library after their files were moved or deleted, and a folder copied or moved without the system scanner noticing now shows up. Refresh, full rescan and the daily maintenance pass now check the library against the disk: rows whose file is gone on a mounted volume are dropped and their stale MediaStore rows rescanned away, and audio files on disk that the library does not know yet are handed to the system media scanner. A MediaStore read that lists no songs at all no longer wipes the local library.
 - Navidrome/Subsonic (including Gonic) and Jellyfin covers no longer hold up other artwork while a slow server answers. A cover download kept one of the threads that decode every image in the app until the server replied, even after its list item had scrolled away, so a burst of slow covers left the rest of the library on placeholders. Downloads now run off those threads and stop as soon as their cover leaves the screen, and a cover shown in several places at once is downloaded once instead of once per place ([#118](https://github.com/PixelPlayerHQ/PixelPlayerOSS/issues/118)).
 
 ## [0.4.0] - 2026-10-17

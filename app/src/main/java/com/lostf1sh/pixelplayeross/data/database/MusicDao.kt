@@ -321,6 +321,13 @@ interface MusicDao {
     @Query("SELECT id FROM songs WHERE source_type = 0")
     suspend fun getAllMediaStoreSongIds(): List<Long>
 
+    /**
+     * Local songs with the file path they were last scanned at. Feeds the disk reconcile pass,
+     * which drops rows whose file is gone and rescans paths MediaStore did not index yet.
+     */
+    @Query("SELECT id, file_path AS filePath, content_uri_string AS contentUri FROM songs WHERE source_type = 0")
+    suspend fun getAllLocalSongPaths(): List<LocalSongPath>
+
     @Query("DELETE FROM songs WHERE id IN (:songIds)")
     suspend fun deleteSongsByIds(songIds: List<Long>)
 

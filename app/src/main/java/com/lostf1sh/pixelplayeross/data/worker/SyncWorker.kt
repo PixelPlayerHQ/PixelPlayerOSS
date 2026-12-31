@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
 import android.os.Build
+import android.os.Environment
 import android.provider.MediaStore
 import androidx.hilt.work.HiltWorker
 import androidx.work.Constraints
@@ -127,7 +128,8 @@ constructor(
         private val lyricsRepository: LyricsRepository,
         private val cloudSyncCoordinator: CloudSyncCoordinator,
         private val artistImageRepository: ArtistImageRepository,
-        private val localLibraryChangeTracker: LocalLibraryChangeTracker
+        private val localLibraryChangeTracker: LocalLibraryChangeTracker,
+        private val localDiskReconciler: LocalDiskReconciler
 ) : CoroutineWorker(appContext, workerParams) {
 
     private val contentResolver: ContentResolver = appContext.contentResolver
@@ -160,6 +162,11 @@ constructor(
                     // scans, so running them during playback costs negligible battery/thermal.
                     val bypassPlaybackDeferral =
                         inputData.getBoolean(INPUT_BYPASS_PLAYBACK_DEFERRAL, false)
+                    // A full scan (user rescan or the daily maintenance pass) and every
+                    // user-initiated refresh also check the disk against the library, which is
+                    // what removes ghost songs and indexes folders MediaStore never scanned.
+                    val reconcileDisk = inputData.getBoolean(INPUT_RECONCILE_DISK, false) ||
+                        syncMode == SyncMode.FULL
 
                     if (!hasMediaReadPermission()) {
                         Timber.tag(TAG).w(
@@ -243,6 +250,10 @@ constructor(
                     // point may be missing from this run and gets a follow-up sync.
                     localLibraryChangeTracker.onLocalScanStarted()
 
+                    if (reconcileDisk && syncMode != SyncMode.REBUILD) {
+                        reconcileLocalLibraryWithDisk(directoryResolver)
+                    }
+
                     var hasUnindexedSongs = false
                     if (syncMode != SyncMode.REBUILD) {
                         val localSongIds = musicDao.getAllMediaStoreSongIds().toHashSet()
@@ -251,7 +262,16 @@ constructor(
 
                         val deletedIds = localSongIds - mediaStoreIds
 
-                        if (deletedIds.isNotEmpty()) {
+                        if (mediaStoreIds.isEmpty() && localSongIds.isNotEmpty()) {
+                            // MediaStore listed nothing at all: a provider hiccup, a still
+                            // starting scan or an unmounted volume, not an emptied library.
+                            // Deleting on that read would wipe every local song from the
+                            // library along with its favorites and lyrics.
+                            Timber.tag(TAG).w(
+                                "MediaStore listed no local songs while the library holds " +
+                                    "${localSongIds.size} of them. Skipping the deletion pass."
+                            )
+                        } else if (deletedIds.isNotEmpty()) {
                             Timber.tag(TAG)
                                 .i("Found ${deletedIds.size} deleted songs. Removing from database...")
                             setProgress(
@@ -584,6 +604,82 @@ constructor(
         val readEmbeddedTags: Boolean,
         val previousAlbumId: Long? = null,
     )
+
+    /**
+     * Checks the library against the disk in two steps, both through the system scanner:
+     *
+     * 1. Ghosts: a local row whose file is gone and that the media provider cannot open either is
+     *    removed, and its old path is handed to the scanner so the stale MediaStore row goes away
+     *    with it.
+     * 2. Missed files: the library folders are handed to the scanner, which scans them recursively.
+     *    That is what indexes files MediaStore never saw, such as a folder copied in without a scan
+     *    notification, and it works without the app being able to list those folders itself.
+     *
+     * Both land in MediaStore before the regular fetch runs, so the rest of the sync picks the
+     * changes up as a normal MediaStore change.
+     */
+    private suspend fun reconcileLocalLibraryWithDisk(directoryResolver: DirectoryRuleResolver) {
+        val rows = runCatching { musicDao.getAllLocalSongPaths() }
+            .onFailure { Timber.tag(TAG).w(it, "Disk reconcile: could not read local song paths") }
+            .getOrNull()
+            .orEmpty()
+        val volumes = runCatching { localDiskReconciler.mountedVolumeRoots() }
+            .getOrDefault(emptyList())
+        // Collected before any row is dropped: a folder whose every song turns out to be a ghost
+        // still has to be scanned again afterwards.
+        val scanRoots = resolveScanRoots(directoryResolver, volumes)
+
+        val ghosts = withContext(Dispatchers.IO) {
+            selectGhostRows(
+                rows = rows,
+                volumes = volumes,
+                pathExists = { path -> File(path).exists() },
+                providerOpens = { row -> localDiskReconciler.isReadableThroughProvider(row.contentUri) }
+            )
+        }
+        if (ghosts.isNotEmpty()) {
+            Timber.tag(TAG).i(
+                "Disk reconcile: ${ghosts.size} library songs point at files that are gone. " +
+                    "Removing them and rescanning their paths."
+            )
+            musicDao.deleteSongsAndRelatedData(ghosts.map { it.id })
+            localDiskReconciler.requestRescan(ghosts.map { it.filePath })
+        }
+
+        if (scanRoots.isNotEmpty()) {
+            Timber.tag(TAG).i(
+                "Disk reconcile: asking the scanner to scan ${scanRoots.size} library folders."
+            )
+            localDiskReconciler.requestRescan(scanRoots)
+        }
+    }
+
+    /**
+     * Folders the disk reconcile hands to the scanner: the folders the user picked for the library,
+     * or, when none were picked, the folders the library already lives in plus the public music
+     * folder, so a brand-new folder next to the library is found too. A storage volume root itself
+     * is never returned, since scanning it would mean a whole-volume scan.
+     */
+    private suspend fun resolveScanRoots(
+        directoryResolver: DirectoryRuleResolver,
+        volumes: List<MountedVolumeRoot>
+    ): List<String> {
+        val allowedDirs = userPreferencesRepository.allowedDirectoriesFlow.first()
+        val candidates = if (allowedDirs.isNotEmpty()) {
+            allowedDirs
+        } else {
+            val libraryFolders = runCatching { musicDao.getDistinctParentDirectories() }
+                .getOrDefault(emptyList())
+                .mapNotNull { folder -> folderToScanFor(folder, volumes) }
+            val publicMusicDir = runCatching {
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC).absolutePath
+            }.getOrNull()
+            libraryFolders + listOfNotNull(publicMusicDir)
+        }
+        return candidates
+            .distinct()
+            .filter { it.isNotBlank() && !directoryResolver.isBlocked(it) && !isVolumeRoot(it, volumes) }
+    }
 
     /**
      * Process songs with multi-artist support. Splits artist names by delimiters and creates proper
@@ -1347,6 +1443,10 @@ constructor(
         // gate. Set for user-facing local delta scans so a just-downloaded song
         // still lands in the library immediately while the user is listening.
         const val INPUT_BYPASS_PLAYBACK_DEFERRAL = "input_bypass_playback_deferral"
+        // When true the run first checks the stored library against the disk, dropping ghost
+        // songs and asking the system scanner to index files it missed. Set for pull-to-refresh
+        // and full rescans; full scans set it implicitly.
+        const val INPUT_RECONCILE_DISK = "input_reconcile_disk"
         // Tags requests that wait while music plays, so SyncManager can tell a sync sitting
         // in its playback-deferral backoff apart from other pending work.
         const val TAG_PLAYBACK_DEFERRABLE =
@@ -1388,14 +1488,16 @@ constructor(
 
         fun incrementalSyncWork(
             runMaintenance: Boolean = true,
-            bypassPlaybackDeferral: Boolean = false
+            bypassPlaybackDeferral: Boolean = false,
+            reconcileDisk: Boolean = false
         ) =
                 OneTimeWorkRequestBuilder<SyncWorker>()
                         .setInputData(
                                 workDataOf(
                                         INPUT_SYNC_MODE to SyncMode.INCREMENTAL.name,
                                         INPUT_RUN_MAINTENANCE to runMaintenance,
-                                        INPUT_BYPASS_PLAYBACK_DEFERRAL to bypassPlaybackDeferral
+                                        INPUT_BYPASS_PLAYBACK_DEFERRAL to bypassPlaybackDeferral,
+                                        INPUT_RECONCILE_DISK to reconcileDisk
                                 )
                         )
                         .apply { if (!bypassPlaybackDeferral) addTag(TAG_PLAYBACK_DEFERRABLE) }

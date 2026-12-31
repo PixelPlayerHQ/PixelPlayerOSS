@@ -267,10 +267,13 @@ class SyncManager @Inject constructor(
     fun incrementalSync() {
         Timber.tag(TAG).i("Incremental sync requested - Scheduling incremental worker")
         enqueueSyncWork(
-            // Explicit user request (pull-to-refresh): run now even during playback.
+            // Explicit user request (pull-to-refresh): run now even during playback, and check
+            // the disk too, since MediaStore's own cache is what leaves ghost songs behind and
+            // hides folders it never scanned.
             request = SyncWorker.incrementalSyncWork(
                 runMaintenance = false,
-                bypassPlaybackDeferral = true
+                bypassPlaybackDeferral = true,
+                reconcileDisk = true
             ),
             policy = ExistingWorkPolicy.REPLACE
         )

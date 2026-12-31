@@ -636,15 +636,35 @@ constructor(
                     !File(row.filePath).exists()
             }
         }
-
-        if (missingRows.isNotEmpty()) {
-            Timber.tag(TAG).i(
-                "Disk reconcile: ${missingRows.size} library songs point at files that are gone. " +
-                    "Removing them and rescanning their paths."
+        // A path the app cannot reach is not proof of a ghost: scoped storage can deny path
+        // access to a file the media provider still hands over through its content URI. When
+        // most of the library fails the check at once the app simply has no filesystem access,
+        // and when a single row does, the provider is asked before anything is removed.
+        if (missingRows.size * 2 > rows.size) {
+            Timber.tag(TAG).w(
+                "Disk reconcile: ${missingRows.size} of ${rows.size} songs are not reachable " +
+                    "by path. Skipping the ghost removal."
             )
-            val missingIds = missingRows.map { it.id }
-            musicDao.deleteSongsAndRelatedData(missingIds)
-            localDiskReconciler.requestRescan(missingRows.map { it.filePath })
+        } else if (missingRows.isNotEmpty()) {
+            val goneRows = withContext(Dispatchers.IO) {
+                missingRows.filterNot { row ->
+                    localDiskReconciler.isReadableThroughProvider(row.contentUri)
+                }
+            }
+            if (goneRows.size < missingRows.size) {
+                Timber.tag(TAG).w(
+                    "Disk reconcile: ${missingRows.size - goneRows.size} songs are not reachable " +
+                        "by path but still open through MediaStore. Keeping them."
+                )
+            }
+            if (goneRows.isNotEmpty()) {
+                Timber.tag(TAG).i(
+                    "Disk reconcile: ${goneRows.size} library songs point at files that are gone. " +
+                        "Removing them and rescanning their paths."
+                )
+                musicDao.deleteSongsAndRelatedData(goneRows.map { it.id })
+                localDiskReconciler.requestRescan(goneRows.map { it.filePath })
+            }
         }
 
         val knownPaths = rows.mapTo(HashSet()) { it.filePath }

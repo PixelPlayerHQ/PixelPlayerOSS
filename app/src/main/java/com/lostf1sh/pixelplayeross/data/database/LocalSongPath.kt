@@ -6,5 +6,6 @@ package com.lostf1sh.pixelplayeross.data.database
  */
 data class LocalSongPath(
     val id: Long,
-    val filePath: String
+    val filePath: String,
+    val contentUri: String?
 )

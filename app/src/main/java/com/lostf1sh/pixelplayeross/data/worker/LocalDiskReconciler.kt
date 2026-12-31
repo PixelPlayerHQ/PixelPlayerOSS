@@ -2,6 +2,7 @@ package com.lostf1sh.pixelplayeross.data.worker
 
 import android.content.Context
 import android.media.MediaScannerConnection
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.storage.StorageManager
@@ -104,6 +105,20 @@ class LocalDiskReconciler @Inject constructor(
             Timber.tag(TAG).w(e, "Media scanner refused ${paths.size} paths")
             if (continuation.isActive) continuation.resume(Unit)
         }
+    }
+
+    /**
+     * Asks the media provider whether the file behind [contentUriString] still exists. Scoped
+     * storage can deny the app path access to a file the provider is still willing to hand over
+     * through its content URI, so a false File.exists() alone never proves a file is gone.
+     */
+    fun isReadableThroughProvider(contentUriString: String?): Boolean {
+        if (contentUriString.isNullOrBlank()) return false
+        return runCatching {
+            context.contentResolver
+                .openAssetFileDescriptor(Uri.parse(contentUriString), "r")
+                ?.use { true } ?: false
+        }.getOrDefault(false)
     }
 
     companion object {
